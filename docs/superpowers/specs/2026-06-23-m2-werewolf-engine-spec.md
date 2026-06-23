@@ -35,7 +35,8 @@ hidden until the final reveal.
 - `observation.py` — `Observation` + `ActionSpace` Pydantic models — the contract every
   `ctx.ask(...)` passes to a player. Defined now so M3's `QwenPlayer` is a drop-in (see §5).
 - `engine.py` — `WerewolfGame(GameDefinition)`: `game_type = "werewolf"`, `play(ctx)` runs
-  the moderator loop (see §6) and returns an `Outcome`.
+  the moderator loop (see §6) and returns an `Outcome`. Accepts optional injected `players`
+  (tests pin behavior) and otherwise builds default `ScriptedPlayer`s (see §7).
 - `players/mock.py` — add an **action-aware** `ScriptedPlayer` (see §7) alongside the
   existing flat-list `MockPlayer` (kept for the M1 demo pipeline test).
 - `engine/registry.py` — re-point `register("werewolf", ...)` from `DemoGame` to
@@ -157,6 +158,13 @@ with `winner:"stalemate"` and a reveal. Defensive only; deterministic tests neve
   kills the seer and votes `aldric` by day" without reasoning about the engine's internal
   ask sequence.
 
+**Default players (registry / autostart path).** When no players are injected — the path
+`POST /api/games` → registry → `WerewolfGame()` takes — the engine builds one `ScriptedPlayer`
+per agent with a **seeded-random-legal** policy and templated placeholder messages, so a
+REST-created game plays to a legal completion deterministically (fixed `seed`) or with fresh
+variation (`seed=None`). Real dialogue and strategy are M3; M2's default policy only has to
+produce a valid, watchable game.
+
 The M1 `MockPlayer` (flat scripted list) is retained unchanged for the `DemoGame` pipeline test.
 
 ## 8. Acceptance criteria
@@ -164,11 +172,13 @@ The M1 `MockPlayer` (flat scripted list) is retained unchanged for the `DemoGame
 - **AC1 — role census & assignment.** `WerewolfConfig` validates that `counts` sum to the
   roster size. A fixed `seed` yields a reproducible shuffle; an explicit `roles` map pins
   assignment exactly. Default config = 8 agents, 2 werewolf / 1 seer / 5 villager.
-- **AC2 — hidden-role safety.** No `public`-channel event and no structured role field
-  discloses an agent's role before `game.ended`; roles live in the `TruthStore`, and the
-  only structured role disclosure is `game.ended.reveals`. The seer's check result and
-  wolf-chat are emitted on the `private` channel — the intended spectator god-view exception,
-  never on `public`. (Asserted by scanning the full event log: no `public` event names a role.)
+- **AC2 — hidden-role safety (structural).** Roles never appear as structured data before
+  `game.ended`: `game.created.agents` carries no role field, and `game.ended.reveals` is the
+  **only** structured role disclosure; ground-truth roles live in the `TruthStore`. Spectator
+  god-view *content* is intended and exempt: wolf-chat and the seer's check result
+  (`private`-channel `agent.message`), and wolves' night kill-votes (`agent.vote` emitted
+  during the `night` phase). (Asserted by scanning the full log: no `game.created` agent
+  carries a role; the only structured role data is in `game.ended.reveals`.)
 - **AC3 — night resolution.** Wolves emit private chat + private kill-votes; unique max dies
   (`killed`); a tie produces **no** kill. The seer's check emits a `private` `agent.message`
   result; a seer who is the night's victim still completes the check.
