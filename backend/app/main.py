@@ -35,6 +35,9 @@ def create_app() -> FastAPI:
     from app.api.routes import games as games_routes
     app.include_router(games_routes.router)
 
+    from app.api.ws import games as games_ws
+    app.include_router(games_ws.router)
+
     @app.get("/api/health")
     def health() -> dict:
         return {"status": "ok"}
