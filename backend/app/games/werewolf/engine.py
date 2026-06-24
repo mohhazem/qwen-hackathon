@@ -18,6 +18,8 @@ class WerewolfGame(GameDefinition):
         self.config = config or WerewolfConfig()
         self.roles = assign_roles(self.config)
         self.state = GameState.new(self.config.roster, self.roles)
+        # seed pins role assignment (assign_roles) but not per-player sequences; all default players
+        # share it (fine for seed=None, the real random path; full-game reproducibility requires external wrapping)
         self._players = players or {
             a.id: ScriptedPlayer(a.id, random_legal_policy(self.config.seed))
             for a in self.config.roster
@@ -157,4 +159,4 @@ class WerewolfGame(GameDefinition):
         return {
             "village": "The village rooted out every werewolf.",
             "werewolves": "The werewolves reached parity and took the village.",
-        }.get(winner, "Night fell too many times; the standoff never broke.")
+        }.get(winner, "The rounds ran out; the standoff never broke.")
