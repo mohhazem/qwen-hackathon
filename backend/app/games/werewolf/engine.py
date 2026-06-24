@@ -98,5 +98,29 @@ class WerewolfGame(GameDefinition):
             self.state.kill(victim)
             await ctx.emit("agent.eliminated", {"agent_id": victim, "reason": "killed"})
 
+    # --- day -----------------------------------------------------------------
+
+    async def _run_day_discussion(self, ctx) -> None:
+        await self._set_phase(ctx, "day_discussion")
+        for agent_id in self.state.living():
+            decision, _ = await self._ask(ctx, agent_id, "speak")
+            ev = await self._emit_msg(ctx, agent_id, decision.message or "", "public")
+            self._tx.add_public(ev)
+
+    async def _run_day_vote(self, ctx) -> None:
+        await self._set_phase(ctx, "day_vote")
+        tally: dict[str, int] = {}
+        for agent_id in self.state.living():
+            decision, space = await self._ask(ctx, agent_id, "day_vote")
+            target = self._resolve_target(decision, space)
+            if target:
+                ev = await ctx.emit("agent.vote", {"voter_id": agent_id, "target_id": target})
+                self._tx.add_public(ev)
+                tally[target] = tally.get(target, 0) + 1
+        out = self._unique_max(tally)
+        if out:
+            self.state.kill(out)
+            await ctx.emit("agent.eliminated", {"agent_id": out, "reason": "voted_out"})
+
     async def play(self, ctx) -> Outcome:
         raise NotImplementedError("play() arrives in Task 8")
