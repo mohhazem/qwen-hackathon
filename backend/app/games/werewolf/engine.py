@@ -1,0 +1,102 @@
+"""The Werewolf engine: a deterministic moderator. Agents propose; the engine disposes.
+Runs on injected players (tests) or default seeded-random-legal ScriptedPlayers
+(registry/autostart path). Zero LLM in M2."""
+from app.engine.base import GameDefinition, Outcome
+from app.games.werewolf.config import WerewolfConfig, assign_roles
+from app.games.werewolf.observation import ActionSpace, build_observation, legal_targets
+from app.games.werewolf.state import GameState, check_winner
+from app.games.werewolf.transcript import Transcript
+from app.players.mock import ScriptedPlayer, random_legal_policy
+
+_ABSTAINABLE = {"night_kill_vote", "day_vote", "seer_check"}
+
+
+class WerewolfGame(GameDefinition):
+    game_type = "werewolf"
+
+    def __init__(self, config: WerewolfConfig | None = None, players: dict | None = None) -> None:
+        self.config = config or WerewolfConfig()
+        self.roles = assign_roles(self.config)
+        self.state = GameState.new(self.config.roster, self.roles)
+        self._players = players or {
+            a.id: ScriptedPlayer(a.id, random_legal_policy(self.config.seed))
+            for a in self.config.roster
+        }
+        self._tx = Transcript()
+
+    # --- helpers -------------------------------------------------------------
+
+    async def _set_phase(self, ctx, phase: str) -> None:
+        self.state.phase = phase
+        await ctx.set_phase(phase, self.state.round)
+
+    async def _emit_msg(self, ctx, agent_id: str, text: str, channel: str) -> dict:
+        return await ctx.emit("agent.message", {"agent_id": agent_id, "text": text, "channel": channel})
+
+    async def _ask(self, ctx, agent_id: str, action_type: str):
+        space = ActionSpace(
+            action_type=action_type,
+            targets=legal_targets(self.state, action_type, agent_id),
+            allow_abstain=action_type in _ABSTAINABLE,
+        )
+        obs = build_observation(self.state, agent_id, self._tx.visible_to(self.state, agent_id))
+        decision = await ctx.ask(self._players[agent_id], obs, space)
+        await ctx.record_decision({
+            "round": self.state.round, "agent_id": agent_id, "action_type": action_type,
+            "action": decision.action, "telemetry": decision.telemetry,
+        })
+        return decision, space
+
+    @staticmethod
+    def _resolve_target(decision, space: ActionSpace) -> str | None:
+        target = decision.action.get("target") if decision.action else None
+        if target in space.targets:
+            return target
+        if space.allow_abstain:
+            return None
+        return space.targets[0] if space.targets else None
+
+    @staticmethod
+    def _unique_max(tally: dict[str, int]) -> str | None:
+        if not tally:
+            return None
+        top = max(tally.values())
+        leaders = [k for k, v in tally.items() if v == top]
+        return leaders[0] if len(leaders) == 1 else None
+
+    # --- night ---------------------------------------------------------------
+
+    async def _run_night(self, ctx) -> None:
+        await self._set_phase(ctx, "night")
+        wolves = [i for i in self.state.living() if self.state.role_of(i) == "werewolf"]
+        seers = [i for i in self.state.living() if self.state.role_of(i) == "seer"]
+
+        for wid in wolves:  # wolf chat
+            decision, _ = await self._ask(ctx, wid, "wolf_chat")
+            ev = await self._emit_msg(ctx, wid, decision.message or "", "private")
+            self._tx.add_wolves(ev)
+
+        tally: dict[str, int] = {}  # wolf kill votes
+        for wid in wolves:
+            decision, space = await self._ask(ctx, wid, "night_kill_vote")
+            target = self._resolve_target(decision, space)
+            if target:
+                ev = await ctx.emit("agent.vote", {"voter_id": wid, "target_id": target})
+                self._tx.add_wolves(ev)
+                tally[target] = tally.get(target, 0) + 1
+        victim = self._unique_max(tally)
+
+        for sid in seers:  # seer checks (still acts even if it is tonight's victim)
+            decision, space = await self._ask(ctx, sid, "seer_check")
+            target = self._resolve_target(decision, space)
+            if target:
+                role = self.state.role_of(target)
+                ev = await self._emit_msg(ctx, sid, f"Your vision: {target} is a {role}.", "private")
+                self._tx.add_seer(sid, ev)
+
+        if victim:
+            self.state.kill(victim)
+            await ctx.emit("agent.eliminated", {"agent_id": victim, "reason": "killed"})
+
+    async def play(self, ctx) -> Outcome:
+        raise NotImplementedError("play() arrives in Task 8")
