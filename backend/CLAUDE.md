@@ -14,7 +14,7 @@ a one-way WebSocket streams events to watchers. See root `CLAUDE.md` for the eve
 - `store/memory_store.py` — in-memory EventStore/GameRepo/Truth/Decision (Redis is a later drop-in)
 - `engine/` — `GameContext`, `GameDefinition`, `runner`, `registry`
 - `players/` — `Player` protocol, `MockPlayer` (QwenPlayer lands in M3)
-- `games/` — game definitions (M1: `demo` registered as `werewolf`; M2 swaps in the real engine)
+- `games/` — game definitions: `werewolf/` is the real engine (rules, roles, night/day loop, observation seam); `demo/` is the retired M1 pipeline placeholder (constructed only by tests)
 - `api/routes/games.py` — REST; `api/ws/games.py` — WS watch
 
 ## Rules
