@@ -1,7 +1,7 @@
 from typing import Callable
 
 from app.engine.base import GameDefinition
-from app.games.demo.game import DemoGame
+from app.games.werewolf.engine import WerewolfGame
 
 _REGISTRY: dict[str, Callable[[], GameDefinition]] = {}
 
@@ -20,4 +20,4 @@ def create_game(game_type: str) -> GameDefinition:
     return _REGISTRY[game_type]()
 
 
-register("werewolf", DemoGame)  # M1 placeholder; replaced by the real engine in M2
+register("werewolf", WerewolfGame)  # M2: the real engine replaces the M1 DemoGame placeholder

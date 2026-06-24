@@ -122,5 +122,39 @@ class WerewolfGame(GameDefinition):
             self.state.kill(out)
             await ctx.emit("agent.eliminated", {"agent_id": out, "reason": "voted_out"})
 
+    # --- orchestration -------------------------------------------------------
+
     async def play(self, ctx) -> Outcome:
-        raise NotImplementedError("play() arrives in Task 8")
+        await ctx.emit("game.created", {
+            "game_type": "werewolf",
+            "agents": [a.model_dump() for a in self.config.roster],
+        })
+        await ctx.truth.set("roles", self.roles)
+
+        winner: str | None = None
+        while winner is None and self.state.round < self.config.max_rounds:
+            self.state.round += 1
+            await self._run_night(ctx)
+            winner = check_winner(self.state)
+            if winner:
+                break
+            await self._run_day_discussion(ctx)
+            await self._run_day_vote(ctx)
+            winner = check_winner(self.state)
+
+        if winner is None:
+            winner = "stalemate"
+        outcome = Outcome(
+            winner=winner,
+            summary=self._summary(winner),
+            reveals=[{"agent_id": a.id, "role": self.roles[a.id]} for a in self.config.roster],
+        )
+        await ctx.emit("game.ended", outcome.model_dump())
+        return outcome
+
+    @staticmethod
+    def _summary(winner: str) -> str:
+        return {
+            "village": "The village rooted out every werewolf.",
+            "werewolves": "The werewolves reached parity and took the village.",
+        }.get(winner, "Night fell too many times; the standoff never broke.")

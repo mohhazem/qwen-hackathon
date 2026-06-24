@@ -1,6 +1,7 @@
 from app.engine import registry
 from app.engine.runner import GameRunner
 from app.events.schemas import GameSummary
+from app.games.demo.game import DemoGame
 from app.store.memory_store import (
     MemoryEventStore, MemoryGameRepo, MemoryTruthStore, MemoryDecisionStore,
 )
@@ -14,7 +15,7 @@ async def test_demo_game_emits_full_event_sequence():
     events, repo, truth, decisions = _stores()
     await repo.create(GameSummary(game_id="g", game_type="werewolf", status="created", created_at="t"))
     runner = GameRunner(repo, events, truth, decisions)
-    await runner.start("g", registry.create_game("werewolf"))
+    await runner.start("g", DemoGame())
     await runner._tasks["g"]  # await loop completion
     types = [e["type"] for e in await events.range("g")]
     assert types == [
