@@ -1,6 +1,10 @@
 """The Werewolf engine: a deterministic moderator. Agents propose; the engine disposes.
-Runs on injected players (tests) or default seeded-random-legal ScriptedPlayers
-(registry/autostart path). Zero LLM in M2."""
+Runs on injected players (tests) or default players built by build_default_players
+(registry/autostart path). Real Qwen agents are used when a key is present; otherwise
+falls back to deterministic ScriptedPlayers (M2 behavior)."""
+import logging
+
+from app.config import settings
 from app.engine.base import GameDefinition, Outcome
 from app.games.werewolf.config import WerewolfConfig, assign_roles
 from app.games.werewolf.observation import ActionSpace, build_observation, legal_targets
@@ -8,7 +12,27 @@ from app.games.werewolf.state import GameState, check_winner
 from app.games.werewolf.transcript import Transcript
 from app.players.mock import ScriptedPlayer, random_legal_policy
 
+logger = logging.getLogger(__name__)
+
 _ABSTAINABLE = {"night_kill_vote", "day_vote", "seer_check"}
+
+
+def build_default_players(config: WerewolfConfig, api_key: str) -> dict:
+    """Registry/autostart path. Real Qwen agents when a key is present; otherwise the
+    deterministic ScriptedPlayer fallback (M2 behavior) so a keyless clone still runs."""
+    if api_key:
+        from app.players.qwen_client import QwenClient, build_openai_transport
+        from app.players.qwen_player import QwenPlayer
+
+        transport = build_openai_transport(
+            api_key=api_key, base_url=settings.qwen_base_url, model=settings.qwen_model)
+        client = QwenClient(transport)
+        return {a.id: QwenPlayer(a.id, client, persona=a.persona) for a in config.roster}
+
+    logger.warning("QWEN_API_KEY not set — falling back to ScriptedPlayer (no real agents)")
+    # seed pins role assignment (assign_roles) but not per-player sequences; all default players
+    # share it (fine for seed=None, the real random path; full-game reproducibility requires external wrapping)
+    return {a.id: ScriptedPlayer(a.id, random_legal_policy(config.seed)) for a in config.roster}
 
 
 class WerewolfGame(GameDefinition):
@@ -18,12 +42,7 @@ class WerewolfGame(GameDefinition):
         self.config = config or WerewolfConfig()
         self.roles = assign_roles(self.config)
         self.state = GameState.new(self.config.roster, self.roles)
-        # seed pins role assignment (assign_roles) but not per-player sequences; all default players
-        # share it (fine for seed=None, the real random path; full-game reproducibility requires external wrapping)
-        self._players = players or {
-            a.id: ScriptedPlayer(a.id, random_legal_policy(self.config.seed))
-            for a in self.config.roster
-        }
+        self._players = players or build_default_players(self.config, settings.qwen_api_key)
         self._tx = Transcript()
 
     # --- helpers -------------------------------------------------------------
