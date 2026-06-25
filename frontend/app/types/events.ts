@@ -62,6 +62,21 @@ export type GameEndedEvent = EventEnvelope<'game.ended', {
   reveals: { agent_id: string, role: string }[]
 }>
 
+export interface AgentBeliefs {
+  /** agent_id -> wolf-likelihood estimate, 0–1. */
+  suspicion: Record<string, number>
+  known_facts: string[]
+  notes: string
+  strategy: string
+}
+
+/** God-view: an agent's evolving private beliefs. Spectator-only in M3 (no UI yet). */
+export type AgentBeliefUpdatedEvent = EventEnvelope<'agent.belief_updated', {
+  agent_id: string
+  round: number
+  beliefs: AgentBeliefs
+}>
+
 export type GameEvent =
   | GameCreatedEvent
   | GamePhaseChangedEvent
@@ -69,3 +84,4 @@ export type GameEvent =
   | AgentVoteEvent
   | AgentEliminatedEvent
   | GameEndedEvent
+  | AgentBeliefUpdatedEvent

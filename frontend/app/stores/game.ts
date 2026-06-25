@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { AgentInfo, GameEndedEvent, GameEvent, GamePhase, GameType } from '~/types/events'
+import type { AgentBeliefs, AgentInfo, GameEndedEvent, GameEvent, GamePhase, GameType } from '~/types/events'
 
 export interface AgentState extends AgentInfo {
   alive: boolean
@@ -32,6 +32,8 @@ export const useGameStore = defineStore('game', {
     /** Current phase's votes, voter_id -> target_id. */
     votes: {} as Record<string, string>,
     ended: null as GameEndedEvent['payload'] | null,
+    /** Latest beliefs per agent (god-view). Folded but not yet rendered (M3). */
+    beliefs: {} as Record<string, AgentBeliefs>,
   }),
 
   getters: {
@@ -77,6 +79,10 @@ export const useGameStore = defineStore('game', {
 
         case 'agent.vote':
           this.votes[event.payload.voter_id] = event.payload.target_id
+          break
+
+        case 'agent.belief_updated':
+          this.beliefs[event.payload.agent_id] = event.payload.beliefs
           break
 
         case 'agent.eliminated': {

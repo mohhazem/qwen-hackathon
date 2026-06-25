@@ -47,6 +47,11 @@ class WerewolfGame(GameDefinition):
             "round": self.state.round, "agent_id": agent_id, "action_type": action_type,
             "action": decision.action, "telemetry": decision.telemetry,
         })
+        beliefs = decision.telemetry.get("beliefs")
+        if beliefs and not decision.telemetry.get("fallback"):
+            await ctx.emit("agent.belief_updated", {
+                "agent_id": agent_id, "round": self.state.round, "beliefs": beliefs,
+            })
         return decision, space
 
     @staticmethod

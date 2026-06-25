@@ -24,6 +24,8 @@ function brief(e: GameEvent): string {
       return `${e.payload.agent_id} (${e.payload.reason})`
     case 'game.ended':
       return `winner: ${e.payload.winner}`
+    case 'agent.belief_updated':
+      return `${e.payload.agent_id} beliefs r${e.payload.round}`
   }
 }
 </script>
