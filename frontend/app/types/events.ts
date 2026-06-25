@@ -1,10 +1,8 @@
 /**
  * ⭐ TS mirror of the backend event contract.
  *
- * Backend counterpart: `backend/app/events/schemas.py` — which DOES NOT EXIST
- * yet. This file is the FE-first proposal of the contract; whoever builds the
- * backend must mirror it there, and from then on the two files change together
- * in the same commit (root CLAUDE.md rule).
+ * Backend counterpart: `backend/app/events/schemas.py`. These two files mirror
+ * each other and MUST change together in the same commit (root CLAUDE.md rule).
  */
 
 export type GameType = 'werewolf' | 'investigation'

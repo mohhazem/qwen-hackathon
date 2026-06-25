@@ -6,7 +6,7 @@ from app.engine.context import GameContext
 from app.events.schemas import GameEvent
 from app.games.werewolf.config import WerewolfConfig
 from app.games.werewolf.engine import WerewolfGame
-from app.players.mock import ScriptedPlayer
+from app.players.mock import ScriptedPlayer, random_legal_policy
 from app.players.qwen_player import QwenPlayer
 from app.store.memory_store import MemoryDecisionStore, MemoryEventStore, MemoryTruthStore
 from app.events.schemas import AgentInfo
@@ -40,6 +40,9 @@ async def test_engine_emits_belief_event_on_qwen_turn():
     assert len(beliefs) == 4  # one per living speaker
     assert beliefs[0]["payload"]["agent_id"] == "a"
     assert beliefs[0]["payload"]["beliefs"]["suspicion"] == {"b": 0.6}
+    # Lock the full BE/FE mirror shape against drift.
+    assert set(beliefs[0]["payload"]["beliefs"]) == {"suspicion", "known_facts", "notes", "strategy"}
+    assert beliefs[0]["payload"]["beliefs"]["known_facts"] == []  # FakeClient reply has none; defaults to []
 
 
 async def test_scripted_players_emit_no_belief_events():
@@ -47,6 +50,18 @@ async def test_scripted_players_emit_no_belief_events():
     ctx = GameContext("g", events, MemoryTruthStore(), MemoryDecisionStore())
     cfg = WerewolfConfig(roster=ROSTER, roles={"a": "werewolf", "b": "villager", "c": "seer", "d": "villager"})
     players = {a.id: ScriptedPlayer(a.id, {}) for a in ROSTER}
+    game = WerewolfGame(cfg, players=players)
+    game.state.round = 1
+    await game._run_day_discussion(ctx)
+    log = await events.range("g")
+    assert not any(e["type"] == "agent.belief_updated" for e in log)
+
+
+async def test_callable_policy_scripted_players_emit_no_belief_events():
+    events = MemoryEventStore()
+    ctx = GameContext("g", events, MemoryTruthStore(), MemoryDecisionStore())
+    cfg = WerewolfConfig(roster=ROSTER, roles={"a": "werewolf", "b": "villager", "c": "seer", "d": "villager"})
+    players = {a.id: ScriptedPlayer(a.id, random_legal_policy(1)) for a in ROSTER}
     game = WerewolfGame(cfg, players=players)
     game.state.round = 1
     await game._run_day_discussion(ctx)
