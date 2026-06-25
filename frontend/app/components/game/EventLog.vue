@@ -1,8 +1,16 @@
 <script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
 import type { GameEvent } from '~/types/events'
 import { useGameStore } from '~/stores/game'
 
 const store = useGameStore()
+
+// Per-seat withholds private-channel messages from the Ledger too (spec §7 / AC5),
+// mirroring DialogueFeed. Other event rows (votes, phases, belief labels) are unaffected.
+const visibleSeqs = computed(() => new Set(store.visibleMessages.map(m => m.seq)))
+const rows = computed(() => store.events.filter(e =>
+  e.type !== 'agent.message' || visibleSeqs.value.has(e.seq),
+))
 
 const scroller = ref<HTMLElement | null>(null)
 watch(() => store.events.length, async () => {
@@ -35,7 +43,7 @@ function brief(e: GameEvent): string {
     <h2 class="ledger__label">Event Ledger <span class="ledger__seqcount">seq {{ store.lastSeq }}</span></h2>
     <div ref="scroller" class="ledger__scroll">
       <p
-        v-for="e in store.events"
+        v-for="e in rows"
         :key="e.seq"
         class="ledger__row"
         :class="{ 'ledger__row--game': e.type.startsWith('game.') }"
@@ -43,7 +51,7 @@ function brief(e: GameEvent): string {
         <span class="ledger__seq">{{ String(e.seq).padStart(3, '0') }}</span>
         <span class="ledger__body"><b>{{ e.type }}</b> {{ brief(e) }}</span>
       </p>
-      <p v-if="!store.events.length" class="ledger__empty">— awaiting first event —</p>
+      <p v-if="!rows.length" class="ledger__empty">— awaiting first event —</p>
     </div>
   </aside>
 </template>
