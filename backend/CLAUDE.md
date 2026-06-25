@@ -15,7 +15,7 @@ Set `QWEN_API_KEY` in `backend/.env` and `POST /api/games {"game_type":"werewolf
 real Qwen-powered game. With no key, the engine falls back to `ScriptedPlayer` (a legal but
 non-reasoning game) and logs a warning. The opt-in live test is the manual demo check:
 
-    QWEN_LIVE_TEST=1 python -m pytest tests/test_qwen_live.py -v
+    QWEN_LIVE_TEST=1 QWEN_API_KEY=sk-... python -m pytest tests/test_qwen_live.py -v
 
 ## Layout (`app/`)
 - `events/schemas.py`  — Pydantic mirror of `frontend/app/types/events.ts` (do not drift)
