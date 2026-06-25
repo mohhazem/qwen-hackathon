@@ -176,7 +176,14 @@ output. A DashScope API key must be present in `backend/.env` (already stubbed i
 |---|---|---|---|
 | **M1 — Foundations & watch path** | event schemas (mirror), emitter, store interfaces + in-memory impl, `GameContext`, runner, registry, REST + WS backfill/tail, `MockPlayer`, a trivial demo game proving the pipeline | unit tests on schemas/store/emitter; an integration test that runs the demo game and asserts the WS backfill + live event sequence; FE can drop its mocks against it | 1–2 |
 | **M2 — Werewolf engine** | rules, phases, night/day flow, voting, kill resolution, parity win conditions, role census/config, role-action hooks — on `MockPlayer` | **fully deterministic** tests: scripted `MockPlayer` decisions → assert the exact `game.created → … → game.ended` event timeline, incl. both win paths and tie handling. **Zero LLM calls.** | 1–2 |
-| **M3 — Qwen agents & memory** | `QwenPlayer`, memory/belief layer, the single structured reasoning call, prompts, robustness, live integration | unit tests against a **stub/recorded** OpenAI client (assert prompt assembly, belief-state update, action clamping, fallback on timeout); a manual **live run** for the real demo | several (memory, reasoning/prompts, LLM client + integration, robustness) |
+| **M3 — Qwen agents & memory** | `QwenPlayer`, memory/belief layer, the single structured reasoning call, prompts, robustness, registry wiring + graceful fallback, **emit** `agent.belief_updated`, and the **minimal** frontend contract mirror (event added to `events.ts` + folded into the store, **no UI/toggle**) | unit tests against a **fake** OpenAI client (assert prompt assembly, belief-state update/persistence, action forcing + clamping, fallback on timeout/malformed); a manual **live run** for the real demo | several (LLM client, beliefs + prompts, player, event + integration, docs) |
+| **M4 — Belief visualization & viewer toggle** | suspicion-vector viz, reasoning/notes panel, god-view ↔ per-seat **sanitized** toggle (client-side); renders the `agent.belief_updated` data M3 already streams | frontend component/store tests over recorded belief events; the per-seat view withholds other agents' beliefs | 1–2 |
+| **M5 — Human-play** | a human takes a seat: input path into the engine, the game loop **blocking** on human input (timeout), **server-side per-watcher event scoping** so the human never receives hidden roles | integration tests: a `HumanPlayer` over the existing async `Player.decide` seam; scoped streams assert no hidden-role leakage to a player connection | 2–3 |
+
+**Note (2026-06-25):** the original "M3 — Qwen agents & memory" bundled the belief
+visualization with the agent work; that was too large for one milestone, so it was split into
+**M3** (agents/memory + belief event + minimal contract mirror), **M4** (belief viz + viewer
+toggle), and **M5** (human-play). See `2026-06-25-m3-qwen-agents-spec.md` §2.
 
 Docs fold into each milestone's final step: the "quick version → full architecture" mapping
 (§10), the agent/memory rationale, and a new `backend/CLAUDE.md`.
