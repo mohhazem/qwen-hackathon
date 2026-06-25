@@ -31,6 +31,7 @@ function replay() {
     <header class="viewer__bar">
       <NuxtLink to="/" class="viewer__back">← Lobby</NuxtLink>
       <h1 class="viewer__name">{{ game.game_type }}</h1>
+      <ViewModeToggle />
       <div class="viewer__status">
         <span>№ {{ game.game_id }}</span>
         <span class="viewer__live" :class="{ 'viewer__live--on': store.connected }">
@@ -125,6 +126,7 @@ function replay() {
   padding: 1rem 0 0.8rem;
   border-bottom: 1px solid var(--edge-soft);
 }
+.viewer__bar :deep(.vmt) { margin-left: 1.4rem; }
 .viewer__back {
   font-size: 0.7rem;
   letter-spacing: 0.18em;

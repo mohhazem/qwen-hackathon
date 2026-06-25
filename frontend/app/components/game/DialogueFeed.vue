@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
 import { useGameStore } from '~/stores/game'
+import { PHASE_META, roman } from '~/utils/phases'
 
 const store = useGameStore()
 
+// Per-seat withholds private-channel messages; god-view shows all (spec §7).
+const visibleSeqs = computed(() => new Set(store.visibleMessages.map(m => m.seq)))
+
 const feed = computed(() => store.events.filter(e =>
-  e.type === 'agent.message'
+  (e.type === 'agent.message' && visibleSeqs.value.has(e.seq))
   || e.type === 'agent.vote'
   || e.type === 'agent.eliminated'
   || e.type === 'game.phase_changed',
