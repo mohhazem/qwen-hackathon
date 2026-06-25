@@ -49,7 +49,7 @@ function replay() {
       </aside>
 
       <DialogueFeed class="viewer__feed" />
-      <EventLog class="viewer__ledger" />
+      <RightColumn class="viewer__ledger" />
     </div>
 
     <VerdictBanner @replay="replay" />

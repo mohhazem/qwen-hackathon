@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, onUnmounted, ref, watch } from 'vue'
 import type { AgentState } from '~/stores/game'
 import { useGameStore } from '~/stores/game'
 
@@ -8,6 +9,7 @@ const store = useGameStore()
 const speaking = computed(() =>
   props.agent.alive && store.connected && store.lastSpeakerId === props.agent.id,
 )
+const focused = computed(() => store.focusedSeatId === props.agent.id)
 const votesAgainst = computed(() => store.voteTally[props.agent.id] ?? 0)
 const stamp = computed(() => {
   if (props.agent.eliminated === 'killed') return 'slain'
@@ -16,10 +18,31 @@ const stamp = computed(() => {
   return null
 })
 const darkRole = computed(() => props.agent.role === 'werewolf' || props.agent.role === 'culprit')
+
+// "Beliefs just updated" pulse: fires whenever this agent's folded beliefs change.
+const pulsing = ref(false)
+let pulseTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => store.beliefs[props.agent.id], () => {
+  pulsing.value = true
+  if (pulseTimer) clearTimeout(pulseTimer)
+  pulseTimer = setTimeout(() => { pulsing.value = false }, 1500)
+})
+onUnmounted(() => { if (pulseTimer) clearTimeout(pulseTimer) })
+
+function focus() {
+  store.focusSeat(props.agent.id)
+}
 </script>
 
 <template>
-  <div class="agent" :class="{ 'agent--down': !agent.alive, 'agent--speaking': speaking }">
+  <div
+    class="agent"
+    :class="{ 'agent--down': !agent.alive, 'agent--speaking': speaking, 'agent--focused': focused, 'agent--pulse': pulsing }"
+    role="button"
+    tabindex="0"
+    @click="focus"
+    @keydown.enter="focus"
+  >
     <span class="agent__sigil"><i>{{ agent.name.charAt(0) }}</i></span>
     <span class="agent__body">
       <span class="agent__name">{{ agent.name }}</span>
@@ -52,6 +75,16 @@ const darkRole = computed(() => props.agent.role === 'werewolf' || props.agent.r
 .agent--down {
   opacity: 0.42;
   filter: grayscale(0.85);
+}
+.agent { cursor: pointer; }
+.agent--focused {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 1px var(--gold-bright) inset;
+}
+.agent--pulse { animation: agent-pulse 1.5s ease-out; }
+@keyframes agent-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(236, 201, 94, 0.55); }
+  100% { box-shadow: 0 0 0 10px rgba(236, 201, 94, 0); }
 }
 
 .agent__sigil {
