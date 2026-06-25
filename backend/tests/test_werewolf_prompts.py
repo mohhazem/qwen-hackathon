@@ -16,6 +16,7 @@ def _obs():
 def test_temperature_low_for_choices_high_for_talk():
     assert prompts.temperature_for("day_vote") <= 0.4
     assert prompts.temperature_for("seer_check") <= 0.4
+    assert prompts.temperature_for("night_kill_vote") <= 0.4
     assert prompts.temperature_for("speak") >= 0.6
     assert prompts.temperature_for("wolf_chat") >= 0.6
 
@@ -37,3 +38,19 @@ def test_build_messages_user_carries_transcript_beliefs_and_legal_targets():
     assert "aldric" in user                   # legal target listed
     assert "press aldric" in user             # current strategy from beliefs
     assert "day_vote" in user                 # the task / action type
+
+
+def test_build_messages_werewolf_gets_wolf_faction_guidance():
+    wolf_obs = Observation(
+        self_id="casimir", self_role="werewolf", phase="day_discussion", round=2,
+        roster=[RosterEntry(id="aldric", name="Aldric", alive=True),
+                RosterEntry(id="casimir", name="Casimir", alive=True)],
+        allies=[],
+        transcript=[{"type": "agent.message", "payload": {"agent_id": "aldric", "text": "I trust no one", "channel": "public"}}],
+    )
+    msgs = prompts.build_messages(
+        wolf_obs, ActionSpace(action_type="wolf_chat", targets=[], allow_abstain=False),
+        BeliefState(), persona="p")
+    system = msgs[0]["content"]
+    assert "werewolf" in system.lower()
+    assert "deflect suspicion" in system  # wolf-faction guidance, not village
