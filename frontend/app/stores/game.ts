@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import type { AgentBeliefs, AgentInfo, GameEndedEvent, GameEvent, GamePhase, GameType } from '~/types/events'
+import { sanitizeForSeat, type ViewMode } from '~/utils/beliefs'
 
 export interface AgentState extends AgentInfo {
   alive: boolean
@@ -34,6 +35,10 @@ export const useGameStore = defineStore('game', {
     ended: null as GameEndedEvent['payload'] | null,
     /** Latest beliefs per agent (god-view). Folded but not yet rendered (M3). */
     beliefs: {} as Record<string, AgentBeliefs>,
+    /** View-model (M4). Read-time projection only; never affects the fold. */
+    viewMode: 'god' as ViewMode,
+    /** god: whose beliefs the inspector shows. seat: which seat we play as. */
+    focusedSeatId: null as string | null,
   }),
 
   getters: {
@@ -50,12 +55,40 @@ export const useGameStore = defineStore('game', {
       for (const target of Object.values(state.votes)) tally[target] = (tally[target] ?? 0) + 1
       return tally
     },
+    /** The AgentBeliefs for the focused seat, or null. Drives the inspector. */
+    inspectedBeliefs: (state): AgentBeliefs | null => {
+      if (!state.focusedSeatId) return null
+      const { beliefs } = sanitizeForSeat(
+        { beliefs: state.beliefs, messages: state.messages },
+        state.viewMode,
+        state.focusedSeatId,
+      )
+      return beliefs[state.focusedSeatId] ?? null
+    },
+    /** god: all messages. seat: public-channel messages only. */
+    visibleMessages: state => sanitizeForSeat(
+      { beliefs: state.beliefs, messages: state.messages },
+      state.viewMode,
+      state.focusedSeatId,
+    ).messages,
+    /** god: any agent. seat: only the focused seat (so the inspector can't open another seat). */
+    beliefsAvailable: state => (agentId: string): boolean =>
+      state.viewMode === 'god' || agentId === state.focusedSeatId,
   },
 
   actions: {
     reset(gameId: string) {
       this.$reset()
       this.gameId = gameId
+    },
+
+    /** god: select which agent to inspect. seat: pick the seat to play as. */
+    focusSeat(seatId: string) {
+      this.focusedSeatId = seatId
+    },
+
+    setViewMode(mode: ViewMode) {
+      this.viewMode = mode
     },
 
     applyEvent(event: GameEvent) {
