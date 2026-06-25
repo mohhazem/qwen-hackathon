@@ -9,11 +9,20 @@ a one-way WebSocket streams events to watchers. See root `CLAUDE.md` for the eve
     uvicorn app.main:app --reload          # http://127.0.0.1:8000
     python -m pytest                       # tests
 
+## Real agents (Qwen)
+
+Set `QWEN_API_KEY` in `backend/.env` and `POST /api/games {"game_type":"werewolf"}` runs a
+real Qwen-powered game. With no key, the engine falls back to `ScriptedPlayer` (a legal but
+non-reasoning game) and logs a warning. The opt-in live test is the manual demo check:
+
+    QWEN_LIVE_TEST=1 python -m pytest tests/test_qwen_live.py -v
+
 ## Layout (`app/`)
 - `events/schemas.py`  — Pydantic mirror of `frontend/app/types/events.ts` (do not drift)
 - `store/memory_store.py` — in-memory EventStore/GameRepo/Truth/Decision (Redis is a later drop-in)
 - `engine/` — `GameContext`, `GameDefinition`, `runner`, `registry`
-- `players/` — `Player` protocol, `MockPlayer` (QwenPlayer lands in M3)
+- `players/` — `Player` protocol, `MockPlayer`/`ScriptedPlayer` (tests), and `QwenPlayer` (real agents): one structured LLM call per decision over `QwenClient` → DashScope, with a persistent `BeliefState`
+- `games/werewolf/beliefs.py` + `prompts.py` — the belief layer and prompt assembly for QwenPlayer
 - `games/` — game definitions: `werewolf/` is the real engine (rules, roles, night/day loop, observation seam); `demo/` is the retired M1 pipeline placeholder (constructed only by tests)
 - `api/routes/games.py` — REST; `api/ws/games.py` — WS watch
 
