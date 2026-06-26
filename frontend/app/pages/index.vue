@@ -4,19 +4,24 @@ import type { GameType } from '~/types/events'
 const { createGame } = useGamesApi()
 
 const pending = ref<GameType | null>(null)
+const werewolfLive = ref(true) // werewolf: Live (real agents) vs Mock (scripted demo)
 
-async function play(type: GameType) {
+async function play(type: GameType, live: boolean) {
   if (pending.value) return
   pending.value = type
-  const game = await createGame(type)
-  await navigateTo(`/games/${game.game_id}`)
+  try {
+    const game = await createGame(type, { live })
+    await navigateTo(`/games/${game.game_id}`)
+  } catch {
+    pending.value = null // live create failed (backend down) — stay in the lobby
+  }
 }
 </script>
 
 <template>
   <main class="lobby">
     <header class="masthead">
-      <p class="masthead__tag">Qwen Hackathon · Track 3 · local mock engine</p>
+      <p class="masthead__tag">Qwen Hackathon · Track 3 · live agents + demo mode</p>
       <h1 class="masthead__title">Agent Society</h1>
       <div class="ornament"><span>❖</span></div>
       <p class="masthead__tagline">hidden roles · machine minds · one verdict</p>
@@ -27,7 +32,7 @@ async function play(type: GameType) {
       <article
         class="poster poster--werewolf"
         :class="{ 'poster--busy': pending === 'werewolf', 'poster--locked': pending && pending !== 'werewolf' }"
-        @click="play('werewolf')"
+        @click="play('werewolf', werewolfLive)"
       >
         <div class="poster__scene">
           <div class="scene-stars" />
@@ -49,9 +54,23 @@ async function play(type: GameType) {
             <li>hidden roles</li>
             <li>night · debate · vote</li>
           </ul>
+          <div class="poster__mode" @click.stop>
+            <button
+              type="button"
+              class="poster__mode-opt"
+              :class="{ 'poster__mode-opt--on': werewolfLive }"
+              @click="werewolfLive = true"
+            >Live</button>
+            <button
+              type="button"
+              class="poster__mode-opt"
+              :class="{ 'poster__mode-opt--on': !werewolfLive }"
+              @click="werewolfLive = false"
+            >Mock</button>
+          </div>
           <button class="poster__play" :disabled="!!pending">
             <span v-if="pending === 'werewolf'" class="dots">Convening agents</span>
-            <span v-else>Enter the village</span>
+            <span v-else>{{ werewolfLive ? 'Enter the village' : 'Enter the demo' }}</span>
           </button>
         </div>
       </article>
@@ -60,7 +79,7 @@ async function play(type: GameType) {
       <article
         class="poster poster--investigation"
         :class="{ 'poster--busy': pending === 'investigation', 'poster--locked': pending && pending !== 'investigation' }"
-        @click="play('investigation')"
+        @click="play('investigation', false)"
       >
         <div class="poster__scene">
           <div class="scene-slats" />
@@ -370,4 +389,25 @@ async function play(type: GameType) {
   color: var(--bone-faint);
   animation: rise-in 0.9s 0.6s both;
 }
+
+/* ── mode control (werewolf: Live | Mock) ── */
+.poster__mode {
+  display: inline-flex;
+  gap: 0;
+  margin-top: 1rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.poster__mode-opt {
+  padding: 0.4em 1.1em;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.3s, color 0.3s;
+}
+.poster__mode-opt--on { background: color-mix(in srgb, var(--accent) 80%, transparent); color: var(--ink); }
 </style>

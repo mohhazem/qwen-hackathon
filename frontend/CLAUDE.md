@@ -4,9 +4,7 @@ Nuxt 4 app that watches games running on the Python backend: a polished **2D** v
 agent dialogue panels and a belief inspector, driven entirely by the real-time event stream.
 See the root `CLAUDE.md` for the cross-cutting event contract.
 
-> Status: a real, multi-component 2D viewer. The mock socket (`composables/useGameSocket.ts`)
-> replays scripted timelines through the same single `store.applyEvent` dispatch the real
-> WebSocket will use, so the store and components are source-agnostic.
+> Status: a real, multi-component 2D viewer wired to the backend. `useGameSocket` opens a real one-way WebSocket (backfill + auto-reconnect/resume); a selectable **Mock** mode replays scripted timelines offline. Live vs Mock is chosen in the lobby and encoded in the game-id shape.
 
 ## Commands
 
@@ -25,20 +23,33 @@ npm run test:watch  # watch mode
 The backend must be running at `http://127.0.0.1:8000` (configured via
 `runtimeConfig.public.apiBase` in `nuxt.config.ts`).
 
+## Live verification (opt-in, manual)
+
+Proves the real client end-to-end (the offline suite never hits the network):
+
+1. Backend: `cd backend && uvicorn app.main:app --reload` (set `QWEN_API_KEY` in `backend/.env` for real agents; without it the backend falls back to ScriptedPlayer).
+2. Frontend: `npm run dev`, open http://localhost:3000.
+3. Launch werewolf in **Live** mode → the viewer streams `game.created → … → game.ended`; the status reads `live` then `concluded`.
+4. Mid-game, stop the backend → status flips to `reconnecting`; restart it → the stream resumes at the last seen `seq` with no gaps or duplicates.
+5. **Mock** mode runs the paced scripted demo with the backend stopped.
+
 ## Layout (`app/`)
 
 ```
 pages/index.vue                  # lobby: create / pick a game
 pages/games/[id].vue             # live game viewer (header + PhaseBanner + 3-column grid + VerdictBanner)
-composables/useGameSocket.ts     # event source (MOCK: replays mocks/scripts.ts; real WS later)
-composables/useGamesApi.ts       # REST: create / resolve games
+composables/useGameSocket.ts     # event source: real WS (backfill + reconnect/resume) | mock replay, by id shape
+composables/useGamesApi.ts       # REST: createGame (live POST | mock) + fetchGame (GET) + resolveGame (mock prefix)
 stores/game.ts                   # Pinia: state folded from events (single reducer) + belief view-model
 types/events.ts                  # ⭐ TS mirror of the backend event contract
 utils/phases.ts                  # phase metadata + roman numerals
 utils/beliefs.ts                 # pure belief projection: sanitizeForSeat, rankSuspicion, suspicionColor
+utils/connection.ts              # pure: isMockId, toWsUrl, backoffDelay, statusLabel
+utils/liveSocket.ts              # injectable WS state machine: backfill, dedupe, reconnect+resume
+utils/gamesClient.ts             # injectable REST core (createGame/fetchGame) + mock-summary fabrication
 components/game/                  # AgentCard, DialogueFeed, EventLog, PhaseBanner, VerdictBanner,
                                   #   BeliefInspector, RightColumn (Ledger⇄Beliefs tab), ViewModeToggle
-mocks/scripts.ts                 # scripted werewolf/investigation timelines (delete when backend lands)
+mocks/scripts.ts                 # scripted timelines powering Mock mode + Vitest fixtures
 ```
 
 The viewer is **2D**. A 3D scene (`@tresjs`) that renders the same store getters spatially is a
