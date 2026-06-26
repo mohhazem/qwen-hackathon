@@ -1,26 +1,36 @@
 <script setup lang="ts">
+import type { GameSummary } from '~/types/game'
+import { isMockId, statusLabel } from '~/utils/connection'
 import { useGameStore } from '~/stores/game'
 
 const route = useRoute()
-const { resolveGame } = useGamesApi()
-const game = resolveGame(String(route.params.id))
-
+const { resolveGame, fetchGame } = useGamesApi()
 const store = useGameStore()
 const socket = useGameSocket()
 
-// The mock "socket" must only run client-side, same as the real WS will.
-onMounted(() => {
-  if (game) socket.connect(game)
+const game = ref<GameSummary | null>(null)
+const resolving = ref(true)
+
+// Resolve + connect client-side only (Nuxt SSR; real WS is browser-only).
+onMounted(async () => {
+  const id = String(route.params.id)
+  game.value = isMockId(id) ? resolveGame(id) : await fetchGame(id)
+  resolving.value = false
+  if (game.value) socket.connect(game.value)
 })
 onUnmounted(() => socket.disconnect())
 
 function replay() {
-  if (game) socket.connect(game)
+  if (game.value) socket.connect(game.value)
 }
 </script>
 
 <template>
-  <main v-if="!game" class="void">
+  <main v-if="resolving" class="void">
+    <p class="void__text dots">Resolving session</p>
+  </main>
+
+  <main v-else-if="!game" class="void">
     <p class="void__seal">✕</p>
     <h1 class="void__title">No Such Session</h1>
     <p class="void__text">The ledger holds no record of “{{ route.params.id }}”.</p>
@@ -35,7 +45,7 @@ function replay() {
       <div class="viewer__status">
         <span>№ {{ game.game_id }}</span>
         <span class="viewer__live" :class="{ 'viewer__live--on': store.connected }">
-          ● {{ store.connected ? 'live' : store.ended ? 'concluded' : 'idle' }}
+          ● {{ statusLabel(store.connectionStatus) }}
         </span>
       </div>
     </header>
