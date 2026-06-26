@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import type { AgentBeliefs, AgentInfo, GameEndedEvent, GameEvent, GamePhase, GameType } from '~/types/events'
+import type { ConnectionStatus } from '~/utils/connection'
 import { sanitizeForSeat, type ViewMode } from '~/utils/beliefs'
 
 export interface AgentState extends AgentInfo {
@@ -24,7 +25,7 @@ export const useGameStore = defineStore('game', {
   state: () => ({
     gameId: null as string | null,
     gameType: null as GameType | null,
-    connected: false,
+    connectionStatus: 'idle' as ConnectionStatus,
     events: [] as GameEvent[],
     agents: [] as AgentState[],
     phase: null as GamePhase | null,
@@ -42,6 +43,8 @@ export const useGameStore = defineStore('game', {
   }),
 
   getters: {
+    /** Convenience: true only while the live stream is open. */
+    connected: state => state.connectionStatus === 'live',
     lastSeq: state => state.events.length > 0 ? state.events[state.events.length - 1]!.seq : 0,
     agentById: (state) => {
       const byId = new Map(state.agents.map(a => [a.id, a]))
@@ -80,6 +83,10 @@ export const useGameStore = defineStore('game', {
     reset(gameId: string) {
       this.$reset()
       this.gameId = gameId
+    },
+
+    setConnectionStatus(status: ConnectionStatus) {
+      this.connectionStatus = status
     },
 
     /** god: select which agent to inspect. seat: pick the seat to play as. */

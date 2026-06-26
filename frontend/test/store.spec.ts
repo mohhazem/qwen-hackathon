@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { beliefsA, seedStore } from './fixtures'
+import { useGameStore } from '~/stores/game'
 
 beforeEach(() => setActivePinia(createPinia()))
 
@@ -40,5 +41,24 @@ describe('store view-model getters', () => {
     expect(store.events).toHaveLength(5)
     // raw beliefs fold stays god-view-complete regardless of mode
     expect(Object.keys(store.beliefs).sort()).toEqual(['a', 'b'])
+  })
+})
+
+describe('connection status', () => {
+  it('defaults to idle; connected getter tracks live', () => {
+    const store = useGameStore()
+    expect(store.connectionStatus).toBe('idle')
+    expect(store.connected).toBe(false)
+    store.setConnectionStatus('live')
+    expect(store.connected).toBe(true)
+    store.setConnectionStatus('reconnecting')
+    expect(store.connected).toBe(false)
+  })
+
+  it('reset() returns the status to idle', () => {
+    const store = useGameStore()
+    store.setConnectionStatus('live')
+    store.reset('g1')
+    expect(store.connectionStatus).toBe('idle')
   })
 })
