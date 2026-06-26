@@ -1,0 +1,37 @@
+/** Lifecycle of the live WebSocket connection, surfaced to the viewer. */
+export type ConnectionStatus =
+  | 'idle' | 'connecting' | 'live' | 'reconnecting' | 'ended' | 'error'
+
+const MOCK_PREFIXES = ['ww-', 'inv-']
+
+/** Mock games carry a client-fabricated prefixed id; live games are opaque uuids. */
+export function isMockId(gameId: string): boolean {
+  return MOCK_PREFIXES.some(prefix => gameId.startsWith(prefix))
+}
+
+/** ws(s)://{host}/ws/games/{id}?after_seq=N — the resume cursor is the last seen seq. */
+export function toWsUrl(apiBase: string, gameId: string, afterSeq: number): string {
+  const wsBase = apiBase.replace(/^http/, 'ws') // http→ws, https→wss
+  return `${wsBase}/ws/games/${gameId}?after_seq=${afterSeq}`
+}
+
+const BASE_DELAY_MS = 500
+const MAX_DELAY_MS = 10_000
+
+/** Bounded exponential backoff: 500, 1000, 2000, 4000, 8000, …capped at 10s. */
+export function backoffDelay(attempt: number): number {
+  return Math.min(BASE_DELAY_MS * 2 ** (attempt - 1), MAX_DELAY_MS)
+}
+
+const STATUS_LABELS: Record<ConnectionStatus, string> = {
+  idle: 'idle',
+  connecting: 'connecting',
+  live: 'live',
+  reconnecting: 'reconnecting',
+  ended: 'concluded',
+  error: 'offline',
+}
+
+export function statusLabel(status: ConnectionStatus): string {
+  return STATUS_LABELS[status]
+}
