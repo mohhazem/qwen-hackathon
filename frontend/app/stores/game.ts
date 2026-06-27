@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { AgentBeliefs, AgentInfo, GameEndedEvent, GameEvent, GamePhase, GameType } from '~/types/events'
+import type { AgentBeliefs, AgentInfo, GameEndedEvent, GameEvent, GamePhase, GameType, InputRequestedPayload, RoleAssignedPayload } from '~/types/events'
 import type { ConnectionStatus } from '~/utils/connection'
 import { sanitizeForSeat, type ViewMode } from '~/utils/beliefs'
 
@@ -40,6 +40,10 @@ export const useGameStore = defineStore('game', {
     viewMode: 'god' as ViewMode,
     /** god: whose beliefs the inspector shows. seat: which seat we play as. */
     focusedSeatId: null as string | null,
+    /** This connection's own seat + role (private; only set when playing). */
+    myRole: null as RoleAssignedPayload | null,
+    /** The open turn prompt for our seat, or null. */
+    pendingTurn: null as InputRequestedPayload | null,
   }),
 
   getters: {
@@ -77,6 +81,8 @@ export const useGameStore = defineStore('game', {
     /** god: any agent. seat: only the focused seat (so the inspector can't open another seat). */
     beliefsAvailable: state => (agentId: string): boolean =>
       state.viewMode === 'god' || agentId === state.focusedSeatId,
+    mySeatId: state => state.myRole?.seat ?? null,
+    isMyTurn: state => state.pendingTurn !== null,
   },
 
   actions: {
@@ -111,14 +117,17 @@ export const useGameStore = defineStore('game', {
           this.phase = event.payload.phase
           this.round = event.payload.round
           this.votes = {}
+          this.pendingTurn = null
           break
 
         case 'agent.message':
           this.messages.push({ seq: event.seq, ...event.payload })
+          if (this.pendingTurn && event.payload.agent_id === this.pendingTurn.seat) this.pendingTurn = null
           break
 
         case 'agent.vote':
           this.votes[event.payload.voter_id] = event.payload.target_id
+          if (this.pendingTurn && event.payload.voter_id === this.pendingTurn.seat) this.pendingTurn = null
           break
 
         case 'agent.belief_updated':
@@ -134,7 +143,16 @@ export const useGameStore = defineStore('game', {
           break
         }
 
+        case 'agent.role_assigned':
+          this.myRole = event.payload
+          break
+
+        case 'game.input_requested':
+          this.pendingTurn = event.payload
+          break
+
         case 'game.ended': {
+          this.pendingTurn = null
           this.ended = event.payload
           for (const reveal of event.payload.reveals) {
             const agent = this.agents.find(a => a.id === reveal.agent_id)
