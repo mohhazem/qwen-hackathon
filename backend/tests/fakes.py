@@ -11,8 +11,9 @@ class FakeClient:
         self.script = script
         self.calls = []
 
-    async def complete(self, messages, *, temperature, response_format=None):
-        self.calls.append({"messages": messages, "temperature": temperature})
+    async def complete(self, messages, *, temperature, model=None, response_format=None, extra_body=None):
+        self.calls.append({"messages": messages, "temperature": temperature,
+                           "model": model, "extra_body": extra_body})
         if isinstance(self.script, Exception):
             raise self.script
         if isinstance(self.script, str):
@@ -21,4 +22,5 @@ class FakeClient:
         for action_type, payload in self.script.items():
             if action_type in user:
                 return payload
+        import json
         return json.dumps({"message": "(no scripted reply)"})

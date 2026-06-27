@@ -1,8 +1,11 @@
 import json
 
+import pytest
+
 from app.games.werewolf.beliefs import BeliefState
 from app.games.werewolf.observation import ActionSpace, Observation, RosterEntry
 from app.players.qwen_player import QwenPlayer
+from app.players.qwen_errors import QwenTerminalError
 from tests.fakes import FakeClient
 
 
@@ -76,3 +79,38 @@ async def test_first_object_extraction_when_json_has_prose():
     decision = await player.decide(_obs(), _space("day_vote"))
     assert decision.telemetry["fallback"] is False
     assert decision.action == {"type": "day_vote", "target": "aldric"}
+
+
+class RaisingClient:
+    def __init__(self, exc): self.exc = exc; self.calls = []
+    async def complete(self, messages, *, temperature, model=None, response_format=None, extra_body=None):
+        self.calls.append(model)
+        raise self.exc
+
+
+async def test_speak_routes_to_discussion_model_non_thinking():
+    player = QwenPlayer("bram", FakeClient('{"message": "hi"}'),
+                        discussion_model="disc-model", action_model="act-model")
+    await player.decide(_obs(phase="day_discussion"), _space("speak", targets=()))
+    call = player._client.calls[0]
+    assert call["model"] == "disc-model"
+    assert call["extra_body"] == {"enable_thinking": False}
+
+
+async def test_vote_routes_to_action_model():
+    player = QwenPlayer("bram", FakeClient('{"action": {"target": "aldric"}, "message": "x"}'),
+                        discussion_model="disc-model", action_model="act-model")
+    await player.decide(_obs(), _space("day_vote"))
+    assert player._client.calls[0]["model"] == "act-model"
+
+
+async def test_terminal_error_propagates_not_fallback():
+    player = QwenPlayer("bram", RaisingClient(QwenTerminalError("quota", code="AllocationQuota")))
+    with pytest.raises(QwenTerminalError):
+        await player.decide(_obs(), _space("day_vote"))
+
+
+async def test_transient_error_still_falls_back():
+    player = QwenPlayer("bram", RaisingClient(RuntimeError("blip")))
+    decision = await player.decide(_obs(), _space("day_vote"))
+    assert decision.telemetry["fallback"] is True
