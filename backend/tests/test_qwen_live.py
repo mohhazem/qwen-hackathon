@@ -18,7 +18,7 @@ pytestmark = pytest.mark.skipif(
 
 async def test_live_qwen_player_returns_a_parseable_decision():
     transport = build_openai_transport(
-        api_key=settings.qwen_api_key, base_url=settings.qwen_base_url, model=settings.qwen_model)
+        api_key=settings.qwen_api_key, base_url=settings.qwen_base_url)
     player = QwenPlayer("aldric", QwenClient(transport), persona="stern logician")
     obs = Observation(
         self_id="aldric", self_role="villager", phase="day_discussion", round=1,
