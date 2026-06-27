@@ -86,7 +86,7 @@ async function play(type: GameType, mode: Mode) {
       <article
         class="poster poster--investigation"
         :class="{ 'poster--busy': pending === 'investigation', 'poster--locked': pending && pending !== 'investigation' }"
-        @click="play('investigation', false)"
+        @click="play('investigation', 'mock')"
       >
         <div class="poster__scene">
           <div class="scene-slats" />
