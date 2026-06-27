@@ -42,3 +42,12 @@ describe('statusLabel', () => {
     expect(statusLabel('idle')).toBe('idle')
   })
 })
+
+describe('toWsUrl with a play token', () => {
+  it('appends the token query param', () => {
+    expect(toWsUrl('http://h', 'g1', 5, 'tok')).toBe('ws://h/ws/games/g1?after_seq=5&token=tok')
+  })
+  it('omits the token when none is given', () => {
+    expect(toWsUrl('http://h', 'g1', 5)).toBe('ws://h/ws/games/g1?after_seq=5')
+  })
+})

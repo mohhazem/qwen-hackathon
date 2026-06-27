@@ -9,10 +9,13 @@ export function isMockId(gameId: string): boolean {
   return MOCK_PREFIXES.some(prefix => gameId.startsWith(prefix))
 }
 
-/** ws(s)://{host}/ws/games/{id}?after_seq=N — the resume cursor is the last seen seq. */
-export function toWsUrl(apiBase: string, gameId: string, afterSeq: number): string {
+/** ws(s)://{host}/ws/games/{id}?after_seq=N[&token=…] — token scopes a player connection. */
+export function toWsUrl(apiBase: string, gameId: string, afterSeq: number, token?: string): string {
   const wsBase = apiBase.replace(/^http/, 'ws') // http→ws, https→wss
-  return `${wsBase}/ws/games/${gameId}?after_seq=${afterSeq}`
+  const qs = token
+    ? `after_seq=${afterSeq}&token=${encodeURIComponent(token)}`
+    : `after_seq=${afterSeq}`
+  return `${wsBase}/ws/games/${gameId}?${qs}`
 }
 
 const BASE_DELAY_MS = 500
