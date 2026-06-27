@@ -45,3 +45,47 @@ describe('fabricateMockSummary', () => {
     expect(fabricateMockSummary('investigation').game_id.startsWith('inv-')).toBe(true)
   })
 })
+
+function fakeFetchCapturing() {
+  const calls: any[] = []
+  const fn = vi.fn(async (url: string, init?: any) => {
+    calls.push({ url, init })
+    return { status: 200, json: async () => ({ game_id: 'g', game_type: 'werewolf', status: 'created', created_at: 't', your_seat: 'aldric', player_token: 'tok' }) }
+  })
+  return { fn, calls }
+}
+
+describe('createGamesClient.createGame play', () => {
+  it('sends play+role and returns seat + token', async () => {
+    const { fn, calls } = fakeFetchCapturing()
+    const client = createGamesClient({ apiBase: 'http://h', fetchFn: fn })
+    const out = await client.createGame('werewolf', { play: true, role: 'seer' })
+    expect(out.your_seat).toBe('aldric')
+    expect(out.player_token).toBe('tok')
+    expect(JSON.parse(calls[0].init.body)).toEqual({ game_type: 'werewolf', play: true, role: 'seer' })
+  })
+
+  it('omits play fields for a watch create', async () => {
+    const { fn, calls } = fakeFetchCapturing()
+    const client = createGamesClient({ apiBase: 'http://h', fetchFn: fn })
+    await client.createGame('werewolf')
+    expect(JSON.parse(calls[0].init.body)).toEqual({ game_type: 'werewolf' })
+  })
+})
+
+describe('createGamesClient.submitDecision', () => {
+  it('POSTs to /decision and reports ok on 200', async () => {
+    const fetchFn = vi.fn(async () => ({ status: 200, json: async () => ({ status: 'accepted' }) }))
+    const client = createGamesClient({ apiBase: 'http://h', fetchFn })
+    const r = await client.submitDecision('g1', { token: 'tok', action: { type: 'day_vote', target: 'bram' } })
+    expect(r).toEqual({ ok: true, status: 200 })
+    expect(fetchFn).toHaveBeenCalledWith('http://h/api/games/g1/decision', expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('reports not-ok on 422', async () => {
+    const fetchFn = vi.fn(async () => ({ status: 422, json: async () => ({ detail: 'illegal target' }) }))
+    const client = createGamesClient({ apiBase: 'http://h', fetchFn })
+    expect(await client.submitDecision('g1', { token: 'tok', action: { type: 'day_vote', target: 'x' } }))
+      .toEqual({ ok: false, status: 422 })
+  })
+})
