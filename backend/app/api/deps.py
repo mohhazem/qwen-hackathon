@@ -11,3 +11,7 @@ def get_runner(request: Request):
 
 def get_events(request: Request):
     return request.app.state.events
+
+
+def get_human_sessions(request: Request):
+    return request.app.state.human_sessions

@@ -20,6 +20,8 @@ async def lifespan(app: FastAPI):
     app.state.runner = GameRunner(
         app.state.repo, app.state.events, app.state.truth, app.state.decisions,
     )
+    from app.store.human_sessions import HumanSessions
+    app.state.human_sessions = HumanSessions()
     yield
 
 
