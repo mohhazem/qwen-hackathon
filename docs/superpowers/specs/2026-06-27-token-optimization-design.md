@@ -3,7 +3,7 @@
 **Date:** 2026-06-27
 **Parent:** [werewolf-backend overview design](./2026-06-22-werewolf-backend-design.md)
 **Builds on:** [M3 — Qwen Agents & Memory](./2026-06-25-m3-qwen-agents-spec.md) (the QwenPlayer / QwenClient / belief layer this spec optimizes)
-**Status:** spec — approved in brainstorming; to be turned into plan(s) next
+**Status:** implemented (Tier A + Tier C + Tier B Phase 1 complete; Tier B Phase 2 — structured memory behind the `render_history`/`BeliefState` seams — deferred, seams only)
 **Scope:** backend only, plus one mirrored event-contract change (`game.error`)
 
 ## 1. Purpose
@@ -233,4 +233,4 @@ today). Backend: `cd backend && python -m pytest`.
 - `backend/CLAUDE.md` — note per-action model routing, the resilient client (single retry layer +
   breaker), and the `game.error` abort behavior.
 - Root `CLAUDE.md` event-contract list — add `game.error`.
-- This spec's status → implemented, once the plan completes.
+- This spec's status → implemented (done; Tier B Phase 2 remains a deferred seam).

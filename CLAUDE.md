@@ -31,7 +31,7 @@ Every fact the frontend displays is an event with this envelope:
 - A client connecting mid-game receives a backfill of all past events, then live ones.
   Reconnects send their last seen `seq` and resume from there.
 - Event types are namespaced strings: `game.created`, `game.phase_changed`,
-  `agent.message`, `agent.vote`, `game.ended`, etc.
+  `agent.message`, `agent.vote`, `game.ended`, `game.error`, etc.
 - The contract is defined in exactly two mirrored files:
   - `backend/app/events/schemas.py` — Pydantic discriminated union on `type`
   - `frontend/app/types/events.ts` — TypeScript mirror
