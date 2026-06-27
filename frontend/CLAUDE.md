@@ -32,6 +32,10 @@ Proves the real client end-to-end (the offline suite never hits the network):
 3. Launch werewolf in **Live** mode → the viewer streams `game.created → … → game.ended`; the status reads `live` then `concluded`.
 4. Mid-game, stop the backend → status flips to `reconnecting`; restart it → the stream resumes at the last seen `seq` with no gaps or duplicates.
 5. **Mock** mode runs the paced scripted demo with the backend stopped.
+6. **Play** mode (werewolf → Play, pick or randomize a role): you are dealt a hidden role; on your
+   turn the input panel appears (legal targets / abstain / message, with a countdown); submitting
+   advances the game. Confirm via the browser network inspector that the scoped stream carries no
+   other-seat private channels and no `agent.belief_updated`. Reconnect mid-turn → the prompt resumes.
 
 ## Layout (`app/`)
 
@@ -49,6 +53,8 @@ utils/liveSocket.ts              # injectable WS state machine: backfill, dedupe
 utils/gamesClient.ts             # injectable REST core (createGame/fetchGame) + mock-summary fabrication
 components/game/                  # AgentCard, DialogueFeed, EventLog, PhaseBanner, VerdictBanner,
                                   #   BeliefInspector, RightColumn (Ledger⇄Beliefs tab), ViewModeToggle
+components/game/TurnInput.vue    # play mode: the turn panel (targets/abstain/message), emits submit
+utils/playSession.ts             # secret per-seat token in sessionStorage (never the URL)
 mocks/scripts.ts                 # scripted timelines powering Mock mode + Vitest fixtures
 ```
 
@@ -67,6 +73,9 @@ are reused as-is when it lands.
   change the other in the same commit.**
 - Game control (create game, etc.) goes over REST to the backend; the WS is one-way
   server → client. Don't send input over the socket.
+- Play mode: when a `player_token` for the game is in sessionStorage, the viewer connects the
+  WS scoped (`?token=`) and shows `TurnInput`; the answer goes over `POST /decision`. No token =
+  spectator (god-view). The token never goes in the URL — the `/games/{id}` link is a spectator link.
 
 ## Gotchas
 

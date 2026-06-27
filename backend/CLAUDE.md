@@ -22,12 +22,21 @@ non-reasoning game) and logs a warning. The opt-in live test is the manual demo 
 - `store/memory_store.py` — in-memory EventStore/GameRepo/Truth/Decision (Redis is a later drop-in)
 - `engine/` — `GameContext`, `GameDefinition`, `runner`, `registry`
 - `players/` — `Player` protocol, `MockPlayer`/`ScriptedPlayer` (tests), and `QwenPlayer` (real agents): one structured LLM call per decision over `QwenClient` → DashScope, with a persistent `BeliefState`
+- `players/human.py` — `HumanPlayer` (blocking `decide` with a deadline → safe fallback) + `HumanSpec`
+- `store/human_sessions.py` — token → seat sessions + the per-turn pending decision
+- `events/audience.py` — per-event audience descriptors + the `is_visible` WS predicate
 - `games/werewolf/beliefs.py` + `prompts.py` — the belief layer and prompt assembly for QwenPlayer
 - `games/` — game definitions: `werewolf/` is the real engine (rules, roles, night/day loop, observation seam); `demo/` is the retired M1 pipeline placeholder (constructed only by tests)
 - `api/routes/games.py` — REST; `api/ws/games.py` — WS watch
 
 ## Rules
-- The event stream is the source of truth; the WS is one-way (server → client).
+- The event stream is the source of truth. The WS is one-way (server → client); player
+  **input** comes back over REST (`POST /api/games/{id}/decision`). The WS is **scoped by
+  `?token=`**: a valid seat token filters the stream to that seat's audience (wolf chat / seer
+  visions per role; `agent.belief_updated` is spectator-only; role reveal + turn prompt are
+  owner-only); **no token = the unchanged god-view spectator**.
+- A human seat is requested at create time (`POST /api/games {play, role?}` → `your_seat` +
+  a secret `player_token` that never appears on any stream).
 - Ground truth + decision telemetry live in private stores, never on the public stream.
 - A game runs as an asyncio task started at `POST /api/games` (no watcher required).
 - Each milestone keeps every iteration independently testable (TDD).
