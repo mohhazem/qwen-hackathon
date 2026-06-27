@@ -6,6 +6,7 @@ import logging
 
 from app.config import settings
 from app.engine.base import GameDefinition, Outcome
+from app.events.audience import PUBLIC, shared, spectator_only
 from app.games.werewolf.config import WerewolfConfig, assign_roles
 from app.games.werewolf.observation import ActionSpace, build_observation, legal_targets
 from app.games.werewolf.state import GameState, check_winner
@@ -42,6 +43,9 @@ class WerewolfGame(GameDefinition):
         self.config = config or WerewolfConfig()
         self.roles = assign_roles(self.config)
         self.state = GameState.new(self.config.roster, self.roles)
+        self._wolf_seats = frozenset(
+            i for i in self.state.living() if self.state.faction_of(i) == "werewolves"
+        )
         self._players = players or build_default_players(self.config, settings.qwen_api_key)
         self._tx = Transcript()
 
@@ -51,8 +55,9 @@ class WerewolfGame(GameDefinition):
         self.state.phase = phase
         await ctx.set_phase(phase, self.state.round)
 
-    async def _emit_msg(self, ctx, agent_id: str, text: str, channel: str) -> dict:
-        return await ctx.emit("agent.message", {"agent_id": agent_id, "text": text, "channel": channel})
+    async def _emit_msg(self, ctx, agent_id: str, text: str, channel: str, audience: dict) -> dict:
+        return await ctx.emit("agent.message", {"agent_id": agent_id, "text": text, "channel": channel},
+                              audience=audience)
 
     async def _ask(self, ctx, agent_id: str, action_type: str):
         space = ActionSpace(
@@ -70,7 +75,7 @@ class WerewolfGame(GameDefinition):
         if beliefs and not decision.telemetry.get("fallback"):
             await ctx.emit("agent.belief_updated", {
                 "agent_id": agent_id, "round": self.state.round, "beliefs": beliefs,
-            })
+            }, audience=spectator_only())
         return decision, space
 
     @staticmethod
@@ -99,7 +104,7 @@ class WerewolfGame(GameDefinition):
 
         for wid in wolves:  # wolf chat
             decision, _ = await self._ask(ctx, wid, "wolf_chat")
-            ev = await self._emit_msg(ctx, wid, decision.message or "", "private")
+            ev = await self._emit_msg(ctx, wid, decision.message or "", "private", shared(*self._wolf_seats))
             self._tx.add_wolves(ev)
 
         tally: dict[str, int] = {}  # wolf kill votes
@@ -107,7 +112,8 @@ class WerewolfGame(GameDefinition):
             decision, space = await self._ask(ctx, wid, "night_kill_vote")
             target = self._resolve_target(decision, space)
             if target:
-                ev = await ctx.emit("agent.vote", {"voter_id": wid, "target_id": target})
+                ev = await ctx.emit("agent.vote", {"voter_id": wid, "target_id": target},
+                                    audience=shared(*self._wolf_seats))
                 self._tx.add_wolves(ev)
                 tally[target] = tally.get(target, 0) + 1
         victim = self._unique_max(tally)
@@ -117,7 +123,8 @@ class WerewolfGame(GameDefinition):
             target = self._resolve_target(decision, space)
             if target:
                 role = self.state.role_of(target)
-                ev = await self._emit_msg(ctx, sid, f"Your vision: {target} is a {role}.", "private")
+                ev = await self._emit_msg(ctx, sid, f"Your vision: {target} is a {role}.", "private",
+                                          shared(sid))
                 self._tx.add_seer(sid, ev)
 
         if victim:
@@ -130,7 +137,7 @@ class WerewolfGame(GameDefinition):
         await self._set_phase(ctx, "day_discussion")
         for agent_id in self.state.living():
             decision, _ = await self._ask(ctx, agent_id, "speak")
-            ev = await self._emit_msg(ctx, agent_id, decision.message or "", "public")
+            ev = await self._emit_msg(ctx, agent_id, decision.message or "", "public", PUBLIC)
             self._tx.add_public(ev)
 
     async def _run_day_vote(self, ctx) -> None:
