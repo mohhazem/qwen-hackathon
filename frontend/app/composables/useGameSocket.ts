@@ -16,7 +16,7 @@ export function useGameSocket() {
   let mockTimer: ReturnType<typeof setTimeout> | undefined
   let live: ReturnType<typeof createLiveSocket> | null = null
 
-  function connect(game: GameSummary) {
+  function connect(game: GameSummary, token?: string) {
     disconnect()
     store.reset(game.game_id)
 
@@ -27,7 +27,7 @@ export function useGameSocket() {
     // Live: the browser WebSocket only exists client-side (Nuxt SSR).
     if (!import.meta.client) return
     live = createLiveSocket({
-      urlFor: afterSeq => toWsUrl(config.public.apiBase as string, game.game_id, afterSeq),
+      urlFor: afterSeq => toWsUrl(config.public.apiBase as string, game.game_id, afterSeq, token),
       socketFactory: url => new WebSocket(url),
       onEvent: event => store.applyEvent(event),
       onStatus: status => store.setConnectionStatus(status),

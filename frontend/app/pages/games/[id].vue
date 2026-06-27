@@ -1,27 +1,38 @@
 <script setup lang="ts">
 import type { GameSummary } from '~/types/game'
 import { isMockId, statusLabel } from '~/utils/connection'
+import { readPlayToken } from '~/utils/playSession'
 import { useGameStore } from '~/stores/game'
 
 const route = useRoute()
-const { resolveGame, fetchGame } = useGamesApi()
+const { resolveGame, fetchGame, submitDecision } = useGamesApi()
 const store = useGameStore()
 const socket = useGameSocket()
 
 const game = ref<GameSummary | null>(null)
 const resolving = ref(true)
+const playToken = ref<string | null>(null)
+const turnError = ref<string | null>(null)
 
 // Resolve + connect client-side only (Nuxt SSR; real WS is browser-only).
 onMounted(async () => {
   const id = String(route.params.id)
+  playToken.value = readPlayToken(id)
   game.value = isMockId(id) ? resolveGame(id) : await fetchGame(id)
   resolving.value = false
-  if (game.value) socket.connect(game.value)
+  if (game.value) socket.connect(game.value, playToken.value ?? undefined)
 })
 onUnmounted(() => socket.disconnect())
 
 function replay() {
-  if (game.value) socket.connect(game.value)
+  if (game.value) socket.connect(game.value, playToken.value ?? undefined)
+}
+
+async function onSubmit(payload: { action?: { type: string, target: string | null }, message?: string }) {
+  if (!game.value || !playToken.value) return
+  turnError.value = null
+  const res = await submitDecision(game.value.game_id, { token: playToken.value, ...payload })
+  if (!res.ok) turnError.value = res.status === 422 ? 'That move is not allowed.' : 'Could not submit -- try again.'
 }
 </script>
 
@@ -59,7 +70,13 @@ function replay() {
         <p v-if="!store.agents.length" class="viewer__empty dots">Convening</p>
       </aside>
 
-      <DialogueFeed class="viewer__feed" />
+      <div class="viewer__center">
+        <DialogueFeed class="viewer__feed" />
+        <p v-if="store.myRole" class="viewer__role">
+          You are the {{ store.myRole.role }}<span v-if="store.myRole.allies.length"> · allies: {{ store.myRole.allies.join(', ') }}</span>
+        </p>
+        <TurnInput v-if="store.myRole" :error="turnError" @submit="onSubmit" />
+      </div>
       <RightColumn class="viewer__ledger" />
     </div>
 
@@ -196,6 +213,20 @@ function replay() {
   letter-spacing: 0.1em;
   text-align: center;
   margin-top: 2rem;
+}
+
+.viewer__center {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.viewer__role {
+  margin: 0.6rem 0 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-align: center;
 }
 
 @media (max-width: 1100px) {

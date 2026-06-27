@@ -1,19 +1,29 @@
 <script setup lang="ts">
 import type { GameType } from '~/types/events'
+import { storePlayToken } from '~/utils/playSession'
 
 const { createGame } = useGamesApi()
 
 const pending = ref<GameType | null>(null)
-const werewolfLive = ref(true) // werewolf: Live (real agents) vs Mock (scripted demo)
+type Mode = 'watch' | 'play' | 'mock'
+const werewolfMode = ref<Mode>('watch')
+const werewolfRole = ref<string>('') // '' = random; else villager|werewolf|seer
 
-async function play(type: GameType, live: boolean) {
+async function play(type: GameType, mode: Mode) {
   if (pending.value) return
   pending.value = type
   try {
-    const game = await createGame(type, { live })
+    const live = mode !== 'mock'
+    const wantsPlay = mode === 'play'
+    const game = await createGame(type, {
+      live,
+      play: wantsPlay,
+      role: wantsPlay && werewolfRole.value ? werewolfRole.value : undefined,
+    })
+    if (wantsPlay && game.player_token) storePlayToken(game.game_id, game.player_token)
     await navigateTo(`/games/${game.game_id}`)
   } catch {
-    pending.value = null // live create failed (backend down) — stay in the lobby
+    pending.value = null // live create failed — stay in the lobby
   }
 }
 </script>
@@ -32,7 +42,7 @@ async function play(type: GameType, live: boolean) {
       <article
         class="poster poster--werewolf"
         :class="{ 'poster--busy': pending === 'werewolf', 'poster--locked': pending && pending !== 'werewolf' }"
-        @click="play('werewolf', werewolfLive)"
+        @click="play('werewolf', werewolfMode)"
       >
         <div class="poster__scene">
           <div class="scene-stars" />
@@ -55,22 +65,19 @@ async function play(type: GameType, live: boolean) {
             <li>night · debate · vote</li>
           </ul>
           <div class="poster__mode" @click.stop>
-            <button
-              type="button"
-              class="poster__mode-opt"
-              :class="{ 'poster__mode-opt--on': werewolfLive }"
-              @click="werewolfLive = true"
-            >Live</button>
-            <button
-              type="button"
-              class="poster__mode-opt"
-              :class="{ 'poster__mode-opt--on': !werewolfLive }"
-              @click="werewolfLive = false"
-            >Mock</button>
+            <button type="button" class="poster__mode-opt" :class="{ 'poster__mode-opt--on': werewolfMode === 'watch' }" @click="werewolfMode = 'watch'">Watch</button>
+            <button type="button" class="poster__mode-opt" :class="{ 'poster__mode-opt--on': werewolfMode === 'play' }" @click="werewolfMode = 'play'">Play</button>
+            <button type="button" class="poster__mode-opt" :class="{ 'poster__mode-opt--on': werewolfMode === 'mock' }" @click="werewolfMode = 'mock'">Mock</button>
           </div>
+          <select v-if="werewolfMode === 'play'" v-model="werewolfRole" class="poster__role" @click.stop>
+            <option value="">Random role</option>
+            <option value="villager">Villager</option>
+            <option value="werewolf">Werewolf</option>
+            <option value="seer">Seer</option>
+          </select>
           <button class="poster__play" :disabled="!!pending">
             <span v-if="pending === 'werewolf'" class="dots">Convening agents</span>
-            <span v-else>{{ werewolfLive ? 'Enter the village' : 'Enter the demo' }}</span>
+            <span v-else>{{ werewolfMode === 'play' ? 'Take a seat' : werewolfMode === 'watch' ? 'Enter the village' : 'Enter the demo' }}</span>
           </button>
         </div>
       </article>
@@ -410,4 +417,15 @@ async function play(type: GameType, live: boolean) {
   transition: background 0.3s, color 0.3s;
 }
 .poster__mode-opt--on { background: color-mix(in srgb, var(--accent) 80%, transparent); color: var(--ink); }
+.poster__role {
+  margin-top: 0.8rem;
+  padding: 0.4em 0.8em;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bone);
+  background: var(--ink-raised);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
 </style>
