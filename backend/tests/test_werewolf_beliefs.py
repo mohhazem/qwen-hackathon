@@ -1,4 +1,4 @@
-from app.games.werewolf.beliefs import BeliefState
+from app.games.werewolf.beliefs import BeliefState, MAX_KNOWN_FACTS
 
 
 def test_defaults_are_empty():
@@ -26,3 +26,11 @@ def test_apply_ignores_missing_and_malformed_fields():
     b.apply({})
     assert b.suspicion == {"aldric": 0.4}  # bad value skipped, prior kept
     assert b.known_facts == [] and b.notes == "keep"
+
+
+def test_known_facts_capped_to_most_recent():
+    bs = BeliefState()
+    bs.apply({"known_facts": [f"fact-{i}" for i in range(MAX_KNOWN_FACTS + 5)]})
+    assert len(bs.known_facts) == MAX_KNOWN_FACTS
+    assert bs.known_facts[-1] == f"fact-{MAX_KNOWN_FACTS + 4}"   # newest kept
+    assert "fact-0" not in bs.known_facts                        # oldest dropped
