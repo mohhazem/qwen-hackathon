@@ -9,5 +9,14 @@ class Settings(BaseSettings):
     qwen_model: str = "qwen-plus"
     qwen_base_url: str = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
 
+    # Model tiering (Tier C): capable-but-cheap discussion, cheap deterministic actions.
+    qwen_discussion_model: str = "qwen3-235b-a22b"
+    qwen_action_model: str = "qwen-flash"
+
+    # Resilience (Tier A).
+    qwen_retry_max_attempts: int = 4
+    qwen_breaker_threshold: int = 5
+    qwen_breaker_cooldown: float = 45.0
+
 
 settings = Settings()
