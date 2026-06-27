@@ -7,6 +7,18 @@ import json
 from app.games.werewolf.beliefs import BeliefState
 from app.games.werewolf.observation import ActionSpace, Observation
 
+
+def render_history(transcript: list[dict]) -> str:
+    """The history-rendering SEAM (Phase-2 swaps this for a structured log + window).
+    Phase 1: compact, lossless projection — keep type + payload, drop the frontend envelope
+    (seq/game_id/ts), and serialize without indentation. The growing transcript is an
+    append-only prefix, so this string stays cache-friendly turn to turn."""
+    if not transcript:
+        return "(no events yet)"
+    rows = [{"t": e.get("type"), **(e.get("payload") or {})} for e in transcript]
+    return json.dumps(rows, separators=(",", ":"), ensure_ascii=False)
+
+
 _TALK_ACTIONS = {"speak", "wolf_chat"}
 
 _RULES = (
