@@ -60,6 +60,14 @@ export type GameEndedEvent = EventEnvelope<'game.ended', {
   reveals: { agent_id: string, role: string }[]
 }>
 
+/** Fatal stop: the game aborted (e.g. Qwen quota exhausted / circuit open). Public. */
+export type GameErrorEvent = EventEnvelope<'game.error', {
+  reason: string
+  code: string | null
+  phase: string
+  round: number
+}>
+
 export interface AgentBeliefs {
   /** agent_id -> wolf-likelihood estimate, 0–1. */
   suspicion: Record<string, number>
@@ -101,6 +109,7 @@ export type GameEvent =
   | AgentVoteEvent
   | AgentEliminatedEvent
   | GameEndedEvent
+  | GameErrorEvent
   | AgentBeliefUpdatedEvent
   | AgentRoleAssignedEvent
   | GameInputRequestedEvent

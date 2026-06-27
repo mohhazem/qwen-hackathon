@@ -92,6 +92,18 @@ class GameEndedEvent(_Envelope):
     payload: GameEndedPayload
 
 
+class GameErrorPayload(BaseModel):
+    reason: str
+    code: str | None = None
+    phase: str
+    round: int
+
+
+class GameErrorEvent(_Envelope):
+    type: Literal["game.error"] = "game.error"
+    payload: GameErrorPayload
+
+
 class BeliefUpdate(BaseModel):
     suspicion: dict[str, float] = Field(default_factory=dict)
     known_facts: list[str] = Field(default_factory=list)
@@ -139,7 +151,8 @@ GameEvent = Annotated[
     Union[
         GameCreatedEvent, GamePhaseChangedEvent, AgentMessageEvent,
         AgentVoteEvent, AgentEliminatedEvent, GameEndedEvent,
-        AgentBeliefUpdatedEvent, AgentRoleAssignedEvent, GameInputRequestedEvent,
+        GameErrorEvent, AgentBeliefUpdatedEvent, AgentRoleAssignedEvent,
+        GameInputRequestedEvent,
     ],
     Field(discriminator="type"),
 ]
