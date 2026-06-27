@@ -18,6 +18,14 @@ def test_create_with_play_returns_seat_and_token():
         assert body["game_type"] == "werewolf"
 
 
+def test_create_play_random_role_returns_seat_and_token():
+    with TestClient(app) as client:
+        r = client.post("/api/games", json={"game_type": "werewolf", "play": True})
+        assert r.status_code == 200  # role omitted is legal (random seat) — must NOT 400
+        body = r.json()
+        assert body["your_seat"] and body["player_token"]
+
+
 def test_create_watch_only_has_no_token():
     with TestClient(app) as client:
         body = client.post("/api/games", json={"game_type": "werewolf"}).json()
@@ -52,6 +60,16 @@ def test_decision_rejects_bad_token():
     with TestClient(app) as client:
         r = client.post("/api/games/g1/decision", json={"token": "nope", "action": None})
         assert r.status_code == 401
+
+
+def test_decision_rejects_token_for_wrong_game():
+    with TestClient(app) as client:
+        space = ActionSpace(action_type="day_vote", targets=["bram"], allow_abstain=True)
+        sess, fut = _seed_pending(client, "g1", "aldric", space)  # token minted for g1
+        r = client.post("/api/games/g2/decision",
+                        json={"token": sess.token, "action": {"type": "day_vote", "target": "bram"}})
+        assert r.status_code == 401  # session.game_id != game_id
+        assert not fut.done()  # the g1 turn is untouched
 
 
 def test_decision_409_when_no_pending_turn():
