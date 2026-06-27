@@ -40,6 +40,17 @@ def test_build_messages_user_carries_transcript_beliefs_and_legal_targets():
     assert "day_vote" in user                 # the task / action type
 
 
+def test_user_prompt_puts_stable_transcript_before_volatile_suffix():
+    beliefs = BeliefState(suspicion={"aldric": 0.8}, strategy="press aldric")
+    space = ActionSpace(action_type="day_vote", targets=["aldric"], allow_abstain=True)
+    user = prompts.build_messages(_obs(), space, beliefs, persona="p")[1]["content"]
+    # transcript (stable prefix) must come BEFORE current beliefs + task (volatile suffix)
+    assert user.index("I trust no one") < user.index("press aldric")
+    assert user.index("I trust no one") < user.index("day_vote")
+    # compact: no pretty-printed belief block
+    assert "\n  " not in user
+
+
 def test_build_messages_werewolf_gets_wolf_faction_guidance():
     wolf_obs = Observation(
         self_id="casimir", self_role="werewolf", phase="day_discussion", round=2,

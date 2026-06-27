@@ -71,13 +71,17 @@ def _task_line(action_space: ActionSpace) -> str:
 
 
 def user_prompt(observation: Observation, action_space: ActionSpace, beliefs: BeliefState) -> str:
+    # Stable prefix first (cache-friendly): the append-only transcript. Then volatile suffix
+    # (phase/round/roster/allies/beliefs/task) that changes every turn.
+    living = [e.id for e in observation.roster if e.alive]
     return (
-        f"Phase: {observation.phase}, round {observation.round}. You are {observation.self_id}.\n"
-        f"Living/known players: {[e.id for e in observation.roster if e.alive]}.\n"
-        f"Your allies (fellow wolves): {observation.allies}.\n\n"
         f"What you have seen so far (your visible transcript):\n"
-        f"{json.dumps(observation.transcript, indent=2)}\n\n"
-        f"Your current beliefs:\n{beliefs.model_dump_json(indent=2)}\n\n"
+        f"{render_history(observation.transcript)}\n\n"
+        f"--- current turn ---\n"
+        f"Phase: {observation.phase}, round {observation.round}. You are {observation.self_id}.\n"
+        f"Living/known players: {living}.\n"
+        f"Your allies (fellow wolves): {observation.allies}.\n"
+        f"Your current beliefs: {beliefs.model_dump_json()}\n"
         f"{_task_line(action_space)}"
     )
 
