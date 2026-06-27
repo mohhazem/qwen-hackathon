@@ -54,3 +54,48 @@ async def test_emit_records_audience():
     await ctx.emit("agent.message", {"agent_id": "a", "text": "hi", "channel": "private"},
                    audience=aud.shared("a"))
     assert events.audience_for("g", 1) == aud.shared("a")
+
+
+from app.games.werewolf.observation import ActionSpace, Observation
+from app.players.human import HumanPlayer
+from app.store.human_sessions import HumanSessions
+from app.events import audience as aud
+
+
+def _obs():
+    return Observation(self_id="aldric", self_role="villager", phase="day_vote", round=2,
+                       roster=[], allies=[], transcript=[])
+
+
+async def test_ask_emits_input_requested_for_human_then_returns_decision():
+    events = MemoryEventStore()
+    ctx = GameContext("g", events, MemoryTruthStore(), MemoryDecisionStore())
+    sessions = HumanSessions()
+    sess = sessions.create("g", "aldric")
+    player = HumanPlayer("aldric", sess.token, sessions, timeout=5)
+    space = ActionSpace(action_type="day_vote", targets=["bram"], allow_abstain=True)
+
+    import asyncio
+    from app.players.base import AgentDecision
+
+    async def answer():
+        await asyncio.sleep(0)
+        sess.pending.future.set_result(AgentDecision(action={"type": "day_vote", "target": "bram"}))
+
+    decision, _ = await asyncio.gather(ctx.ask(player, _obs(), space), answer())
+    log = await events.range("g")
+    assert [e["type"] for e in log] == ["game.input_requested"]
+    assert log[0]["payload"] == {"seat": "aldric", "round": 2, "action": "day_vote",
+                                 "targets": ["bram"], "allow_abstain": True,
+                                 "deadline_ts": log[0]["payload"]["deadline_ts"]}
+    assert events.audience_for("g", 1) == aud.private_to("aldric")
+    assert decision.action == {"type": "day_vote", "target": "bram"}
+
+
+async def test_ask_does_not_emit_for_non_human():
+    events = MemoryEventStore()
+    ctx = GameContext("g", events, MemoryTruthStore(), MemoryDecisionStore())
+    from app.players.mock import ScriptedPlayer
+    space = ActionSpace(action_type="day_vote", targets=["b"], allow_abstain=True)
+    await ctx.ask(ScriptedPlayer("a", {"day_vote": {"target": "b"}}), _obs(), space)
+    assert await events.range("g") == []  # no input_requested for scripted/LLM players

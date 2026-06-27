@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from pydantic import BaseModel, TypeAdapter
 
+from app.events.audience import private_to
 from app.events.schemas import GameEvent
 
 _event_adapter = TypeAdapter(GameEvent)
@@ -44,6 +45,10 @@ class GameContext:
         return await self.emit("game.phase_changed", {"phase": phase, "round": round})
 
     async def ask(self, player, observation=None, action_space=None):
+        if getattr(player, "is_human", False):
+            player.arm(action_space)  # register the pending turn before announcing
+            await self.emit("game.input_requested", player.prompt_payload(observation, action_space),
+                            audience=private_to(player.id))
         return await player.decide(observation, action_space)
 
     async def record_decision(self, decision: dict) -> None:
