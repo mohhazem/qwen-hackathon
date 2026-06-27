@@ -6,8 +6,9 @@ import logging
 
 from app.config import settings
 from app.engine.base import GameDefinition, Outcome
-from app.events.audience import PUBLIC, shared, spectator_only
-from app.games.werewolf.config import WerewolfConfig, assign_roles
+from app.events.audience import PUBLIC, private_to, shared, spectator_only
+from app.games.werewolf.config import WerewolfConfig, assign_roles, assign_roles_with_human
+from app.players.human import HumanPlayer, HumanSpec
 from app.games.werewolf.observation import ActionSpace, build_observation, legal_targets
 from app.games.werewolf.state import GameState, check_winner
 from app.games.werewolf.transcript import Transcript
@@ -39,14 +40,26 @@ def build_default_players(config: WerewolfConfig, api_key: str) -> dict:
 class WerewolfGame(GameDefinition):
     game_type = "werewolf"
 
-    def __init__(self, config: WerewolfConfig | None = None, players: dict | None = None) -> None:
+    def __init__(self, config: WerewolfConfig | None = None, players: dict | None = None,
+                 human: HumanSpec | None = None) -> None:
         self.config = config or WerewolfConfig()
+        self.human_seat = self.config.roster[0].id if human is not None else None
+        if human is not None and human.role and self.config.roles is None:
+            pinned = assign_roles_with_human(self.config, self.human_seat, human.role)
+            self.config = self.config.model_copy(update={"roles": pinned})
         self.roles = assign_roles(self.config)
         self.state = GameState.new(self.config.roster, self.roles)
         self._wolf_seats = frozenset(
             i for i in self.state.living() if self.state.faction_of(i) == "werewolves"
         )
-        self._players = players or build_default_players(self.config, settings.qwen_api_key)
+        players = players or build_default_players(self.config, settings.qwen_api_key)
+        self.human_token = None
+        if human is not None:
+            session = human.sessions.create(human.game_id, self.human_seat)
+            self.human_token = session.token
+            players[self.human_seat] = HumanPlayer(
+                self.human_seat, session.token, human.sessions, timeout=human.timeout)
+        self._players = players
         self._tx = Transcript()
 
     # --- helpers -------------------------------------------------------------
@@ -157,12 +170,21 @@ class WerewolfGame(GameDefinition):
 
     # --- orchestration -------------------------------------------------------
 
-    async def play(self, ctx) -> Outcome:
+    async def _emit_opening(self, ctx) -> None:
         await ctx.emit("game.created", {
             "game_type": "werewolf",
             "agents": [a.model_dump() for a in self.config.roster],
         })
         await ctx.truth.set("roles", self.roles)
+        if self.human_seat is not None:
+            role = self.roles[self.human_seat]
+            allies = [w for w in self._wolf_seats if w != self.human_seat] if role == "werewolf" else []
+            await ctx.emit("agent.role_assigned",
+                           {"seat": self.human_seat, "role": role, "allies": allies},
+                           audience=private_to(self.human_seat))
+
+    async def play(self, ctx) -> Outcome:
+        await self._emit_opening(ctx)
 
         winner: str | None = None
         while winner is None and self.state.round < self.config.max_rounds:

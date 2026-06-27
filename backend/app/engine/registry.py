@@ -14,10 +14,10 @@ def is_registered(game_type: str) -> bool:
     return game_type in _REGISTRY
 
 
-def create_game(game_type: str) -> GameDefinition:
+def create_game(game_type: str, **opts) -> GameDefinition:
     if game_type not in _REGISTRY:
         raise KeyError(game_type)
-    return _REGISTRY[game_type]()
+    return _REGISTRY[game_type](**opts)
 
 
 register("werewolf", WerewolfGame)  # M2: the real engine replaces the M1 DemoGame placeholder

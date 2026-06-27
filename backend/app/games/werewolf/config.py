@@ -29,6 +29,22 @@ class WerewolfConfig(BaseModel):
         return self
 
 
+def assign_roles_with_human(config: "WerewolfConfig", human_seat: str, human_role: str) -> dict[str, str]:
+    """Pin the human seat's role, shuffle the rest among the other seats. Honors counts."""
+    pool: list[str] = []
+    for role_name, n in config.counts.items():
+        pool += [role_name] * n
+    if human_role not in pool:
+        raise ValueError(f"no '{human_role}' seat available in counts")
+    pool.remove(human_role)
+    rng = random.Random(config.seed)
+    rng.shuffle(pool)
+    others = [a.id for a in config.roster if a.id != human_seat]
+    roles = {human_seat: human_role}
+    roles.update(dict(zip(others, pool)))
+    return roles
+
+
 def assign_roles(config: WerewolfConfig) -> dict[str, str]:
     """Return agent_id -> role name. Explicit roles win; otherwise a seeded shuffle."""
     if config.roles is not None:

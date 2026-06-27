@@ -1,10 +1,21 @@
 """A human at a seat. decide() blocks the (sequential) game loop on a Future the
 decision endpoint resolves, with a deadline → safe fallback (mirrors QwenPlayer)."""
 import asyncio
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from app.players.base import AgentDecision
 from app.store.human_sessions import PendingTurn
+
+
+@dataclass
+class HumanSpec:
+    """How a human joins a game: which sessions registry to mint into, the game id,
+    an optional pinned role, and the per-turn timeout."""
+    game_id: str
+    sessions: object              # HumanSessions
+    role: str | None = None
+    timeout: float = 120.0
 
 
 class HumanPlayer:
