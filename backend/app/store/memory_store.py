@@ -4,6 +4,7 @@ from collections import defaultdict
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
+from app.events.audience import PUBLIC
 from app.events.schemas import GameSummary
 
 _SENTINEL = object()
@@ -15,16 +16,21 @@ class MemoryEventStore:
         self._seq: dict[str, int] = defaultdict(int)
         self._subs: dict[str, set[asyncio.Queue]] = defaultdict(set)
         self._closed: dict[str, bool] = defaultdict(bool)
+        self._audience: dict[str, dict[int, dict]] = defaultdict(dict)
 
     async def next_seq(self, game_id: str) -> int:
         self._seq[game_id] += 1
         return self._seq[game_id]
 
-    async def append(self, game_id: str, envelope: dict) -> int:
+    async def append(self, game_id: str, envelope: dict, audience: dict | None = None) -> int:
         self._events[game_id].append(envelope)
+        self._audience[game_id][envelope["seq"]] = audience if audience is not None else PUBLIC
         for q in list(self._subs[game_id]):
             q.put_nowait(envelope)
         return envelope["seq"]
+
+    def audience_for(self, game_id: str, seq: int) -> dict:
+        return self._audience[game_id].get(seq, PUBLIC)
 
     async def range(self, game_id: str, after_seq: int = 0) -> list[dict]:
         return [e for e in self._events[game_id] if e["seq"] > after_seq]

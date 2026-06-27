@@ -43,3 +43,14 @@ async def test_truth_view_roundtrip():
     ctx = _ctx()
     await ctx.truth.set("role:a", "werewolf")
     assert await ctx.truth.get("role:a") == "werewolf"
+
+
+from app.events import audience as aud
+
+
+async def test_emit_records_audience():
+    events = MemoryEventStore()
+    ctx = GameContext("g", events, MemoryTruthStore(), MemoryDecisionStore())
+    await ctx.emit("agent.message", {"agent_id": "a", "text": "hi", "channel": "private"},
+                   audience=aud.shared("a"))
+    assert events.audience_for("g", 1) == aud.shared("a")

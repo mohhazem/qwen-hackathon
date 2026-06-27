@@ -31,13 +31,13 @@ class GameContext:
     def _now() -> str:
         return datetime.now(timezone.utc).isoformat()
 
-    async def emit(self, type: str, payload) -> dict:
+    async def emit(self, type: str, payload, audience: dict | None = None) -> dict:
         data = payload.model_dump() if isinstance(payload, BaseModel) else dict(payload)
         seq = await self._events.next_seq(self.game_id)
         envelope = {"seq": seq, "game_id": self.game_id, "type": type,
                     "ts": self._now(), "payload": data}
         _event_adapter.validate_python(envelope)  # enforce the contract at the source
-        await self._events.append(self.game_id, envelope)
+        await self._events.append(self.game_id, envelope, audience)
         return envelope
 
     async def set_phase(self, phase: str, round: int) -> dict:

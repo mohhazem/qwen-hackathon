@@ -54,3 +54,20 @@ async def test_truth_and_decision_stores():
     d = MemoryDecisionStore()
     await d.record("g", {"agent_id": "a"})
     assert await d.all("g") == [{"agent_id": "a"}]
+
+
+from app.events import audience as aud
+
+
+async def test_append_defaults_to_public_audience():
+    store = MemoryEventStore()
+    await store.append("g", {"seq": 1, "game_id": "g", "type": "x", "ts": "t", "payload": {}})
+    assert store.audience_for("g", 1) == aud.PUBLIC
+
+
+async def test_append_stores_explicit_audience():
+    store = MemoryEventStore()
+    a = aud.shared("alice")
+    await store.append("g", {"seq": 1, "game_id": "g", "type": "x", "ts": "t", "payload": {}}, a)
+    assert store.audience_for("g", 1) == a
+    assert store.audience_for("g", 99) == aud.PUBLIC  # unknown seq -> public
