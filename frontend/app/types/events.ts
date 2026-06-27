@@ -75,6 +75,25 @@ export type AgentBeliefUpdatedEvent = EventEnvelope<'agent.belief_updated', {
   beliefs: AgentBeliefs
 }>
 
+/** Private to the human seat: their hidden role (and fellow wolves, if a wolf). */
+export interface RoleAssignedPayload {
+  seat: string
+  role: string
+  allies: string[]
+}
+export type AgentRoleAssignedEvent = EventEnvelope<'agent.role_assigned', RoleAssignedPayload>
+
+/** Private to the human seat: it's your turn — here are your legal options + deadline. */
+export interface InputRequestedPayload {
+  seat: string
+  round: number
+  action: 'speak' | 'wolf_chat' | 'night_kill_vote' | 'seer_check' | 'day_vote'
+  targets: string[]
+  allow_abstain: boolean
+  deadline_ts: string
+}
+export type GameInputRequestedEvent = EventEnvelope<'game.input_requested', InputRequestedPayload>
+
 export type GameEvent =
   | GameCreatedEvent
   | GamePhaseChangedEvent
@@ -83,3 +102,5 @@ export type GameEvent =
   | AgentEliminatedEvent
   | GameEndedEvent
   | AgentBeliefUpdatedEvent
+  | AgentRoleAssignedEvent
+  | GameInputRequestedEvent

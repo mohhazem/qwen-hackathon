@@ -110,11 +110,36 @@ class AgentBeliefUpdatedEvent(_Envelope):
     payload: AgentBeliefUpdatedPayload
 
 
+class RoleAssignedPayload(BaseModel):
+    seat: str
+    role: str
+    allies: list[str] = Field(default_factory=list)  # fellow wolves if the seat is a wolf, else []
+
+
+class AgentRoleAssignedEvent(_Envelope):
+    type: Literal["agent.role_assigned"] = "agent.role_assigned"
+    payload: RoleAssignedPayload
+
+
+class InputRequestedPayload(BaseModel):
+    seat: str
+    round: int
+    action: Literal["speak", "wolf_chat", "night_kill_vote", "seer_check", "day_vote"]
+    targets: list[str]
+    allow_abstain: bool
+    deadline_ts: str
+
+
+class GameInputRequestedEvent(_Envelope):
+    type: Literal["game.input_requested"] = "game.input_requested"
+    payload: InputRequestedPayload
+
+
 GameEvent = Annotated[
     Union[
         GameCreatedEvent, GamePhaseChangedEvent, AgentMessageEvent,
         AgentVoteEvent, AgentEliminatedEvent, GameEndedEvent,
-        AgentBeliefUpdatedEvent,
+        AgentBeliefUpdatedEvent, AgentRoleAssignedEvent, GameInputRequestedEvent,
     ],
     Field(discriminator="type"),
 ]
