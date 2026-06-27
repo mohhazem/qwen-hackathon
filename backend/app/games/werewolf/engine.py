@@ -6,6 +6,8 @@ import logging
 
 from app.config import settings
 from app.engine.base import GameDefinition, Outcome
+from app.players.circuit_breaker import CircuitBreaker
+from app.players.qwen_errors import QwenTerminalError
 from app.events.audience import PUBLIC, private_to, shared, spectator_only
 from app.games.werewolf.config import WerewolfConfig, assign_roles, assign_roles_with_human
 from app.players.human import HumanPlayer, HumanSpec
@@ -26,10 +28,14 @@ def build_default_players(config: WerewolfConfig, api_key: str) -> dict:
         from app.players.qwen_client import QwenClient, build_openai_transport
         from app.players.qwen_player import QwenPlayer
 
-        transport = build_openai_transport(
-            api_key=api_key, base_url=settings.qwen_base_url, model=settings.qwen_model)
-        client = QwenClient(transport)
-        return {a.id: QwenPlayer(a.id, client, persona=a.persona) for a in config.roster}
+        transport = build_openai_transport(api_key=api_key, base_url=settings.qwen_base_url)
+        breaker = CircuitBreaker(threshold=settings.qwen_breaker_threshold,
+                                 cooldown=settings.qwen_breaker_cooldown)
+        client = QwenClient(transport, breaker=breaker, max_retries=settings.qwen_retry_max_attempts)
+        return {a.id: QwenPlayer(a.id, client, persona=a.persona,
+                                 discussion_model=settings.qwen_discussion_model,
+                                 action_model=settings.qwen_action_model)
+                for a in config.roster}
 
     logger.warning("QWEN_API_KEY not set — falling back to ScriptedPlayer (no real agents)")
     # seed pins role assignment (assign_roles) but not per-player sequences; all default players
@@ -187,15 +193,24 @@ class WerewolfGame(GameDefinition):
         await self._emit_opening(ctx)
 
         winner: str | None = None
-        while winner is None and self.state.round < self.config.max_rounds:
-            self.state.round += 1
-            await self._run_night(ctx)
-            winner = check_winner(self.state)
-            if winner:
-                break
-            await self._run_day_discussion(ctx)
-            await self._run_day_vote(ctx)
-            winner = check_winner(self.state)
+        try:
+            while winner is None and self.state.round < self.config.max_rounds:
+                self.state.round += 1
+                await self._run_night(ctx)
+                winner = check_winner(self.state)
+                if winner:
+                    break
+                await self._run_day_discussion(ctx)
+                await self._run_day_vote(ctx)
+                winner = check_winner(self.state)
+        except QwenTerminalError as exc:
+            await ctx.emit("game.error", {
+                "reason": f"LLM provider failure — game aborted ({exc})",
+                "code": exc.code, "phase": self.state.phase, "round": self.state.round,
+            })
+            return Outcome(winner="aborted",
+                           summary="The game was aborted: the LLM provider became unavailable.",
+                           reveals=[])
 
         if winner is None:
             winner = "stalemate"
