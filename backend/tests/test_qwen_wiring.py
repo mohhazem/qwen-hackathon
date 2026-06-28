@@ -1,4 +1,7 @@
 import json
+import os
+
+import pytest
 
 from app.games.werewolf.config import WerewolfConfig
 from app.games.werewolf.engine import WerewolfGame, build_default_players
@@ -22,6 +25,23 @@ def test_build_default_players_falls_back_to_scripted_without_key(caplog):
 
 def test_game_constructs_default_players_without_explicit_injection(monkeypatch):
     monkeypatch.setattr("app.games.werewolf.engine.settings", type("S", (), {"qwen_api_key": ""})())
+    game = WerewolfGame(WerewolfConfig(seed=1))
+    assert all(isinstance(p, ScriptedPlayer) for p in game._players.values())
+
+
+@pytest.mark.skipif(
+    bool(os.getenv("QWEN_LIVE_TEST")),
+    reason="QWEN_LIVE_TEST opts the session back into the real key (see conftest)",
+)
+def test_ambient_default_game_never_wires_real_qwen_during_tests():
+    """Regression guard against the suite hitting the real Qwen API. The REST integration
+    tests (test_ws, test_human_rest) create games through the live route + runner with NO
+    injected players, falling through to build_default_players(settings.qwen_api_key). If a
+    developer's backend/.env holds a real key, those games would spin up real Qwen agents and
+    run full games against the live DashScope API — burning quota and slowing the suite. The
+    conftest guard blanks the key for the whole session so this path is always the
+    deterministic ScriptedPlayer fallback. Unlike the sibling test above, this does NOT
+    monkeypatch settings — it proves the session-wide guard is in force."""
     game = WerewolfGame(WerewolfConfig(seed=1))
     assert all(isinstance(p, ScriptedPlayer) for p in game._players.values())
 
