@@ -22,5 +22,4 @@ class FakeClient:
         for action_type, payload in self.script.items():
             if action_type in user:
                 return payload
-        import json
         return json.dumps({"message": "(no scripted reply)"})

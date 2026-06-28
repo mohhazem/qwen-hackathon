@@ -51,6 +51,24 @@ def test_user_prompt_puts_stable_transcript_before_volatile_suffix():
     assert "\n  " not in user
 
 
+def test_user_prompt_marks_dead_players_and_prunes_dead_suspects():
+    obs = Observation(
+        self_id="casimir", self_role="seer", phase="day_discussion", round=2,
+        roster=[RosterEntry(id="aldric", name="Aldric", alive=True),
+                RosterEntry(id="bram", name="Bram", alive=False),
+                RosterEntry(id="casimir", name="Casimir", alive=True)],
+        allies=[],
+        transcript=[],
+    )
+    beliefs = BeliefState(suspicion={"aldric": 0.6, "bram": 0.4})
+    space = ActionSpace(action_type="speak", targets=[], allow_abstain=False)
+    user = prompts.user_prompt(obs, space, beliefs)
+    assert "bram" in user                                  # dead player still named for context...
+    assert "0.4" not in user                               # ...but pruned from the suspicion blob
+    assert "dead" in user.lower() or "eliminated" in user.lower()
+    assert "do not address" in user.lower()                # explicit instruction about the dead
+
+
 def test_build_messages_werewolf_gets_wolf_faction_guidance():
     wolf_obs = Observation(
         self_id="casimir", self_role="werewolf", phase="day_discussion", round=2,

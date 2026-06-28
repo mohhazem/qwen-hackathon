@@ -1,8 +1,8 @@
 """In-memory implementations of the store seams. Redis drop-ins land later."""
 import asyncio
 from collections import defaultdict
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 from app.events.audience import PUBLIC
 from app.events.schemas import GameSummary

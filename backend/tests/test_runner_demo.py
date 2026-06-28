@@ -3,7 +3,10 @@ from app.engine.runner import GameRunner
 from app.events.schemas import GameSummary
 from app.games.demo.game import DemoGame
 from app.store.memory_store import (
-    MemoryEventStore, MemoryGameRepo, MemoryTruthStore, MemoryDecisionStore,
+    MemoryDecisionStore,
+    MemoryEventStore,
+    MemoryGameRepo,
+    MemoryTruthStore,
 )
 
 

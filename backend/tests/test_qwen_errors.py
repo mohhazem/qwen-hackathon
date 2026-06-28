@@ -1,5 +1,7 @@
 from app.players.qwen_errors import (
-    QwenTerminalError, extract_status_and_code, is_terminal,
+    QwenTerminalError,
+    extract_status_and_code,
+    is_terminal,
 )
 
 

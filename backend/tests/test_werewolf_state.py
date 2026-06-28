@@ -1,5 +1,5 @@
-from app.games.werewolf.state import GameState, check_winner
 from app.events.schemas import AgentInfo
+from app.games.werewolf.state import GameState, check_winner
 
 ROSTER = [AgentInfo(id=i, name=i.upper(), persona="p") for i in ("a", "b", "c", "d")]
 ROLES = {"a": "werewolf", "b": "villager", "c": "seer", "d": "villager"}

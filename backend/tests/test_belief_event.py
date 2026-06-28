@@ -3,13 +3,12 @@ import json
 from pydantic import TypeAdapter
 
 from app.engine.context import GameContext
-from app.events.schemas import GameEvent
+from app.events.schemas import AgentInfo, GameEvent
 from app.games.werewolf.config import WerewolfConfig
 from app.games.werewolf.engine import WerewolfGame
 from app.players.mock import ScriptedPlayer, random_legal_policy
 from app.players.qwen_player import QwenPlayer
 from app.store.memory_store import MemoryDecisionStore, MemoryEventStore, MemoryTruthStore
-from app.events.schemas import AgentInfo
 from tests.fakes import FakeClient
 
 ROSTER = [AgentInfo(id=i, name=i.upper(), persona="p") for i in ("a", "b", "c", "d")]

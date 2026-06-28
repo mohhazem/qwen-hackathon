@@ -2,8 +2,8 @@
 import asyncio
 
 import pytest
-from starlette.websockets import WebSocketDisconnect
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from app.events import audience as aud
 from app.events.schemas import GameSummary

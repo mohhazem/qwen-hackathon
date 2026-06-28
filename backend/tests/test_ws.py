@@ -1,11 +1,11 @@
 import asyncio
 
+import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
-import pytest
 
-from app.main import app
 from app.engine import registry
+from app.main import app
 
 
 class _PacedGame:

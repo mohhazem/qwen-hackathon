@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.engine.context import GameContext
-from app.store.memory_store import MemoryEventStore, MemoryTruthStore, MemoryDecisionStore
+from app.store.memory_store import MemoryDecisionStore, MemoryEventStore, MemoryTruthStore
 
 
 def _ctx():
@@ -59,7 +59,6 @@ async def test_emit_records_audience():
 from app.games.werewolf.observation import ActionSpace, Observation
 from app.players.human import HumanPlayer
 from app.store.human_sessions import HumanSessions
-from app.events import audience as aud
 
 
 def _obs():
@@ -76,6 +75,7 @@ async def test_ask_emits_input_requested_for_human_then_returns_decision():
     space = ActionSpace(action_type="day_vote", targets=["bram"], allow_abstain=True)
 
     import asyncio
+
     from app.players.base import AgentDecision
 
     async def answer():

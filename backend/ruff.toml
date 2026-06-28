@@ -1,0 +1,32 @@
+# Ruff config for the Agent Society backend.
+# Standalone file to match the project's per-tool config style (see pytest.ini).
+#   ruff check .          # lint
+#   ruff check --fix .    # lint + autofix (import order, etc.)
+#   ruff format .         # format to line-length below
+
+target-version = "py310"
+line-length = 100          # owned by `ruff format`; line length is not linted (see E501 below)
+
+[lint]
+# A pragmatic baseline: real-bug rules + import hygiene, not stylistic noise.
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes (undefined names, unused imports/vars)
+    "I",    # isort — enforces the alphabetical-grouped import order the codebase already uses
+    "UP",   # pyupgrade — keep syntax current for the target version
+    "B",    # flake8-bugbear — likely-bug patterns
+    "C4",   # flake8-comprehensions
+]
+ignore = [
+    "E501",   # line length is owned by `ruff format`, not enforced as a lint error
+    "B008",   # function calls in argument defaults — FastAPI's Depends()/Query() idiom
+    "UP007",  # keep explicit Union[...] for the Pydantic discriminated-union event contract
+]
+
+[lint.per-file-ignores]
+# Compact test fixtures: imports placed after local setup, and semicolon grouping.
+"tests/**" = ["E402", "E702"]
+
+[lint.isort]
+known-first-party = ["app"]

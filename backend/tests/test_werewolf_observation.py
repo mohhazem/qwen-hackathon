@@ -1,8 +1,8 @@
 # backend/tests/test_werewolf_observation.py
+from app.events.schemas import AgentInfo
+from app.games.werewolf.observation import build_observation, legal_targets
 from app.games.werewolf.state import GameState
 from app.games.werewolf.transcript import Transcript
-from app.games.werewolf.observation import legal_targets, build_observation
-from app.events.schemas import AgentInfo
 
 ROSTER = [AgentInfo(id=i, name=i.upper(), persona="p") for i in ("a", "b", "c", "d")]
 ROLES = {"a": "werewolf", "b": "villager", "c": "seer", "d": "werewolf"}

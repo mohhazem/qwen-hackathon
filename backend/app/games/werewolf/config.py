@@ -41,7 +41,7 @@ def assign_roles_with_human(config: "WerewolfConfig", human_seat: str, human_rol
     rng.shuffle(pool)
     others = [a.id for a in config.roster if a.id != human_seat]
     roles = {human_seat: human_role}
-    roles.update(dict(zip(others, pool)))
+    roles.update(dict(zip(others, pool, strict=True)))
     return roles
 
 
@@ -54,4 +54,4 @@ def assign_roles(config: WerewolfConfig) -> dict[str, str]:
         pool += [role_name] * n
     rng = random.Random(config.seed)
     rng.shuffle(pool)
-    return {a.id: role for a, role in zip(config.roster, pool)}
+    return {a.id: role for a, role in zip(config.roster, pool, strict=True)}

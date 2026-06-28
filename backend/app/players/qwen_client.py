@@ -6,7 +6,7 @@ the engine can abort. The transport is injected, so retry logic is testable with
 import asyncio
 import logging
 import random
-from typing import Awaitable, Callable
+from collections.abc import Awaitable, Callable
 
 from app.players.circuit_breaker import CircuitBreaker
 from app.players.qwen_errors import QwenTerminalError, extract_status_and_code, is_terminal

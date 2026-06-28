@@ -2,7 +2,7 @@
 failures; a terminal failure latches Open immediately (a dead quota must not be probed).
 After `cooldown` the breaker allows exactly one half-open probe per window."""
 import time
-from typing import Callable
+from collections.abc import Callable
 
 
 class _State:

@@ -3,8 +3,38 @@
 **Date:** 2026-06-27
 **Parent:** [werewolf-backend overview design](./2026-06-22-werewolf-backend-design.md)
 **Builds on:** [M3 — Qwen Agents & Memory](./2026-06-25-m3-qwen-agents-spec.md) (the QwenPlayer / QwenClient / belief layer this spec optimizes)
-**Status:** implemented (Tier A + Tier C + Tier B Phase 1 complete; Tier B Phase 2 — structured memory behind the `render_history`/`BeliefState` seams — deferred, seams only)
+**Status:** implemented (Tier A + Tier C + Tier B Phase 1 complete; Tier B Phase 2 — structured memory behind the `render_history`/`BeliefState` seams — deferred, seams only). **2026-06-28 correctness fix landed part of Phase 2 early — see §Addendum.**
 **Scope:** backend only, plus one mirrored event-contract change (`game.error`)
+
+## Addendum — 2026-06-28 agent-context correctness fix
+
+Live play surfaced two agent-behavior bugs that trace back to *what the Phase-1 compact
+projection left out*, not to the token work itself:
+
+1. **Agents addressed dead/exiled players as if still in play.** The engine emitted
+   `agent.eliminated` and `game.phase_changed` to the public stream but never added them to the
+   agent transcript (`Transcript`), so an agent's working memory had **no record of any death or
+   phase boundary** — violating this spec's own "keep game-mechanical facts lossless" principle
+   (§1). The only death signal was the volatile `Living players` line. Compounding it,
+   `BeliefState.suspicion` retained dead players and was re-injected every turn.
+2. **Incoherent, non-human discussion.** The compact projection (`{"t": type, **payload}`,
+   minified) gave the model a flat JSON soup with no night/day/round structure and no vote
+   *outcomes* — only votes. A non-thinking model can't reconstruct the game state from that.
+
+**Fixes (TDD, all offline tests green):**
+- Engine now records `game.phase_changed` and `agent.eliminated` into the transcript
+  (`add_public`) — deaths, exiles, and phase/round boundaries are in agent memory.
+- `render_history` swapped from minified-JSON → a **structured prose log** (phase/round headers,
+  speakers, votes, and elimination *outcomes*). This is the Phase-2 "structured lossless log"
+  brought forward for correctness. Trade-off: a few more tokens per event than the minified form,
+  but still far below the original `indent=2`, and it carries the game-mechanical facts the model
+  needs. It remains append-only / cache-friendly.
+- `BeliefState.living_view(living)` prunes dead suspects from the suspicion blob at prompt time;
+  the prompt also lists eliminated players explicitly with a "do not address them" instruction.
+
+**Still deferred** from Phase 2: recent-verbatim windowing, chatter reflection/compression, and
+belief provenance. `known_facts` is still free-text (dead-player facts not pruned, but the
+structured history + explicit dead-roster line make death status unambiguous).
 
 ## 1. Purpose
 
@@ -127,6 +157,7 @@ breaker), not throttling.
 
 ### Out of scope (deferred)
 - Tier B Phase 2 (structured lossless log + reflection + belief provenance) — seams only, no impl.
+  *(Update 2026-06-28: the structured-log half was implemented early as a correctness fix — see §Addendum. Reflection, recent-verbatim windowing, and belief provenance remain deferred.)*
 - Explicit `cache_control` caching — revisit once paid and after measuring implicit hit rate.
 - Client-side rate-limiter/semaphore — unnecessary while the loop is sequential.
 - Thinking-mode / two-step discussion — explicitly not chosen.

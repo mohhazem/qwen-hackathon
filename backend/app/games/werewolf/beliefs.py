@@ -13,6 +13,13 @@ class BeliefState(BaseModel):
     notes: str = ""
     strategy: str = ""
 
+    def living_view(self, living: set[str]) -> "BeliefState":
+        """A copy whose suspicion is limited to living players. Dead suspects left in the
+        dict get re-injected into every prompt and keep agents reasoning about the dead."""
+        return self.model_copy(update={
+            "suspicion": {k: v for k, v in self.suspicion.items() if k in living},
+        })
+
     def apply(self, update: dict) -> None:
         """Merge a model-produced updated_beliefs dict in place. Defensive: never raises."""
         if not isinstance(update, dict):

@@ -1,12 +1,15 @@
 # backend/tests/test_werewolf_engine.py
 from app.engine.context import GameContext
 from app.engine.runner import GameRunner
-from app.games.werewolf.engine import WerewolfGame
-from app.games.werewolf.config import WerewolfConfig
-from app.players.mock import ScriptedPlayer
 from app.events.schemas import AgentInfo, GameSummary
+from app.games.werewolf.config import WerewolfConfig
+from app.games.werewolf.engine import WerewolfGame
+from app.players.mock import ScriptedPlayer
 from app.store.memory_store import (
-    MemoryEventStore, MemoryGameRepo, MemoryTruthStore, MemoryDecisionStore,
+    MemoryDecisionStore,
+    MemoryEventStore,
+    MemoryGameRepo,
+    MemoryTruthStore,
 )
 
 ROSTER = [AgentInfo(id=i, name=i.upper(), persona="p") for i in ("a", "b", "c", "d")]

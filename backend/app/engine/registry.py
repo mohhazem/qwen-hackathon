@@ -1,4 +1,4 @@
-from typing import Callable
+from collections.abc import Callable
 
 from app.engine.base import GameDefinition
 from app.games.werewolf.engine import WerewolfGame

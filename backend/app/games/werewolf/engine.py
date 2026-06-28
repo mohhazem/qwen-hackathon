@@ -6,15 +6,15 @@ import logging
 
 from app.config import settings
 from app.engine.base import GameDefinition, Outcome
-from app.players.circuit_breaker import CircuitBreaker
-from app.players.qwen_errors import QwenTerminalError
 from app.events.audience import PUBLIC, private_to, shared, spectator_only
 from app.games.werewolf.config import WerewolfConfig, assign_roles, assign_roles_with_human
-from app.players.human import HumanPlayer, HumanSpec
 from app.games.werewolf.observation import ActionSpace, build_observation, legal_targets
 from app.games.werewolf.state import GameState, check_winner
 from app.games.werewolf.transcript import Transcript
+from app.players.circuit_breaker import CircuitBreaker
+from app.players.human import HumanPlayer, HumanSpec
 from app.players.mock import ScriptedPlayer, random_legal_policy
+from app.players.qwen_errors import QwenTerminalError
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +72,8 @@ class WerewolfGame(GameDefinition):
 
     async def _set_phase(self, ctx, phase: str) -> None:
         self.state.phase = phase
-        await ctx.set_phase(phase, self.state.round)
+        ev = await ctx.set_phase(phase, self.state.round)
+        self._tx.add_public(ev)  # agents need night/day/round markers in their memory
 
     async def _emit_msg(self, ctx, agent_id: str, text: str, channel: str, audience: dict) -> dict:
         return await ctx.emit("agent.message", {"agent_id": agent_id, "text": text, "channel": channel},
@@ -148,7 +149,8 @@ class WerewolfGame(GameDefinition):
 
         if victim:
             self.state.kill(victim)
-            await ctx.emit("agent.eliminated", {"agent_id": victim, "reason": "killed"})
+            ev = await ctx.emit("agent.eliminated", {"agent_id": victim, "reason": "killed"})
+            self._tx.add_public(ev)  # the death is public knowledge by morning
 
     # --- day -----------------------------------------------------------------
 
@@ -172,7 +174,8 @@ class WerewolfGame(GameDefinition):
         out = self._unique_max(tally)
         if out:
             self.state.kill(out)
-            await ctx.emit("agent.eliminated", {"agent_id": out, "reason": "voted_out"})
+            ev = await ctx.emit("agent.eliminated", {"agent_id": out, "reason": "voted_out"})
+            self._tx.add_public(ev)  # the vote OUTCOME, so agents stop addressing the exiled
 
     # --- orchestration -------------------------------------------------------
 

@@ -1,5 +1,5 @@
-from app.players.mock import ScriptedPlayer, random_legal_policy
 from app.games.werewolf.observation import ActionSpace, Observation, RosterEntry
+from app.players.mock import ScriptedPlayer, random_legal_policy
 
 
 def _space(action_type, targets):

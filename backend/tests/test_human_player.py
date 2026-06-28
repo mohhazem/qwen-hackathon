@@ -1,7 +1,5 @@
 import asyncio
 
-import pytest
-
 from app.games.werewolf.observation import ActionSpace
 from app.players.base import AgentDecision
 from app.players.human import HumanPlayer

@@ -52,6 +52,7 @@ async def test_night_events_are_scoped_to_wolves_and_seer():
 async def test_day_vote_and_phase_are_public_beliefs_spectator_only():
     ctx, events = _ctx()
     import json
+
     from app.players.qwen_player import QwenPlayer
     from tests.fakes import FakeClient
     reply = json.dumps({"updated_beliefs": {"suspicion": {"b": 0.6}}, "message": "morning"})

@@ -1,8 +1,8 @@
 import random
-from typing import Callable
+from collections.abc import Callable
 
-from app.players.base import AgentDecision
 from app.games.werewolf.observation import ActionSpace, Observation
+from app.players.base import AgentDecision
 
 
 class MockPlayer:

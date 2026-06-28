@@ -4,7 +4,6 @@ from fastapi.testclient import TestClient
 
 from app.games.werewolf.observation import ActionSpace
 from app.main import app
-from app.players.base import AgentDecision
 from app.store.human_sessions import PendingTurn
 
 

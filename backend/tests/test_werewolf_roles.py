@@ -1,5 +1,5 @@
+from app.games.werewolf.roles import NIGHT_ORDER, ROLES, SEER, VILLAGER, WEREWOLF
 from app.games.werewolf.roster import ROSTER
-from app.games.werewolf.roles import ROLES, NIGHT_ORDER, WEREWOLF, SEER, VILLAGER
 
 
 def test_roster_is_eight_unique_personas():

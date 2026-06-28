@@ -1,4 +1,4 @@
-from app.games.werewolf.beliefs import BeliefState, MAX_KNOWN_FACTS
+from app.games.werewolf.beliefs import MAX_KNOWN_FACTS, BeliefState
 
 
 def test_defaults_are_empty():
@@ -26,6 +26,16 @@ def test_apply_ignores_missing_and_malformed_fields():
     b.apply({})
     assert b.suspicion == {"aldric": 0.4}  # bad value skipped, prior kept
     assert b.known_facts == [] and b.notes == "keep"
+
+
+def test_living_view_drops_dead_suspects_without_mutating_original():
+    # dead players left in the suspicion dict get re-injected every turn and make
+    # agents keep "suspecting" the dead. living_view gives a pruned copy for the prompt.
+    b = BeliefState(suspicion={"aldric": 0.7, "bram": 0.3}, known_facts=["x"], strategy="s")
+    v = b.living_view({"aldric"})
+    assert v.suspicion == {"aldric": 0.7}                 # dead 'bram' pruned
+    assert v.known_facts == ["x"] and v.strategy == "s"   # rest carried over
+    assert b.suspicion == {"aldric": 0.7, "bram": 0.3}    # original untouched
 
 
 def test_known_facts_capped_to_most_recent():

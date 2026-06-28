@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from app.games.werewolf.config import WerewolfConfig, assign_roles, DEFAULT_COUNTS
 from app.events.schemas import AgentInfo
+from app.games.werewolf.config import DEFAULT_COUNTS, WerewolfConfig, assign_roles
 
 
 def test_default_config_census_ok():

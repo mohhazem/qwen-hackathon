@@ -4,8 +4,8 @@ import pytest
 
 from app.games.werewolf.beliefs import BeliefState
 from app.games.werewolf.observation import ActionSpace, Observation, RosterEntry
-from app.players.qwen_player import QwenPlayer
 from app.players.qwen_errors import QwenTerminalError
+from app.players.qwen_player import QwenPlayer
 from tests.fakes import FakeClient
 
 

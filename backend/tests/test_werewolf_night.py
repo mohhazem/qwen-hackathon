@@ -1,9 +1,9 @@
 from app.engine.context import GameContext
-from app.games.werewolf.engine import WerewolfGame
-from app.games.werewolf.config import WerewolfConfig
-from app.players.mock import ScriptedPlayer
-from app.store.memory_store import MemoryEventStore, MemoryTruthStore, MemoryDecisionStore
 from app.events.schemas import AgentInfo
+from app.games.werewolf.config import WerewolfConfig
+from app.games.werewolf.engine import WerewolfGame
+from app.players.mock import ScriptedPlayer
+from app.store.memory_store import MemoryDecisionStore, MemoryEventStore, MemoryTruthStore
 
 ROSTER = [AgentInfo(id=i, name=i.upper(), persona="p") for i in ("a", "b", "c", "d")]
 
@@ -53,6 +53,28 @@ async def test_night_kill_tie_produces_no_kill():
     types = [e["type"] for e in await events.range("g")]
     assert "agent.eliminated" not in types
     assert game.state.living() == ["a", "b", "c", "d"]
+
+
+async def test_night_kill_and_phase_reach_the_agent_transcript():
+    # The agent's WORKING MEMORY (visible transcript) — not just the god-view stream —
+    # must record who died and that night happened, or agents reason about dead players.
+    events = MemoryEventStore()
+    ctx = GameContext("g", events, MemoryTruthStore(), MemoryDecisionStore())
+    players = {
+        "a": ScriptedPlayer("a", {"wolf_chat": {"message": "take b"}, "night_kill_vote": {"target": "b"}}),
+        "b": ScriptedPlayer("b", {}),
+        "c": ScriptedPlayer("c", {"seer_check": {"target": "a"}}),
+        "d": ScriptedPlayer("d", {}),
+    }
+    game = _game(players)
+    game.state.round = 1
+    await game._run_night(ctx)
+    seen = game._tx.visible_to(game.state, "d")  # a living villager
+    types = [e["type"] for e in seen]
+    assert "agent.eliminated" in types
+    assert "game.phase_changed" in types
+    elim = next(e for e in seen if e["type"] == "agent.eliminated")
+    assert elim["payload"] == {"agent_id": "b", "reason": "killed"}
 
 
 async def test_illegal_kill_target_is_clamped_or_abstained():
