@@ -9,3 +9,9 @@ export interface GameSummary {
   status: GameStatus
   created_at: string
 }
+
+/** POST /api/games response: a GameSummary, plus the human's seat + token when play=true. */
+export interface CreatedGame extends GameSummary {
+  your_seat?: string | null
+  player_token?: string | null
+}

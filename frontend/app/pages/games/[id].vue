@@ -1,26 +1,47 @@
 <script setup lang="ts">
+import type { GameSummary } from '~/types/game'
+import { isMockId, statusLabel } from '~/utils/connection'
+import { readPlayToken } from '~/utils/playSession'
 import { useGameStore } from '~/stores/game'
 
 const route = useRoute()
-const { resolveGame } = useGamesApi()
-const game = resolveGame(String(route.params.id))
-
+const { resolveGame, fetchGame, submitDecision } = useGamesApi()
 const store = useGameStore()
 const socket = useGameSocket()
 
-// The mock "socket" must only run client-side, same as the real WS will.
-onMounted(() => {
-  if (game) socket.connect(game)
+const game = ref<GameSummary | null>(null)
+const resolving = ref(true)
+const playToken = ref<string | null>(null)
+const turnError = ref<string | null>(null)
+
+// Resolve + connect client-side only (Nuxt SSR; real WS is browser-only).
+onMounted(async () => {
+  const id = String(route.params.id)
+  playToken.value = readPlayToken(id)
+  game.value = isMockId(id) ? resolveGame(id) : await fetchGame(id)
+  resolving.value = false
+  if (game.value) socket.connect(game.value, playToken.value ?? undefined)
 })
 onUnmounted(() => socket.disconnect())
 
 function replay() {
-  if (game) socket.connect(game)
+  if (game.value) socket.connect(game.value, playToken.value ?? undefined)
+}
+
+async function onSubmit(payload: { action?: { type: string, target: string | null }, message?: string }) {
+  if (!game.value || !playToken.value) return
+  turnError.value = null
+  const res = await submitDecision(game.value.game_id, { token: playToken.value, ...payload })
+  if (!res.ok) turnError.value = res.status === 422 ? 'That move is not allowed.' : 'Could not submit -- try again.'
 }
 </script>
 
 <template>
-  <main v-if="!game" class="void">
+  <main v-if="resolving" class="void">
+    <p class="void__text dots">Resolving session</p>
+  </main>
+
+  <main v-else-if="!game" class="void">
     <p class="void__seal">✕</p>
     <h1 class="void__title">No Such Session</h1>
     <p class="void__text">The ledger holds no record of “{{ route.params.id }}”.</p>
@@ -31,10 +52,11 @@ function replay() {
     <header class="viewer__bar">
       <NuxtLink to="/" class="viewer__back">← Lobby</NuxtLink>
       <h1 class="viewer__name">{{ game.game_type }}</h1>
+      <ViewModeToggle />
       <div class="viewer__status">
         <span>№ {{ game.game_id }}</span>
         <span class="viewer__live" :class="{ 'viewer__live--on': store.connected }">
-          ● {{ store.connected ? 'live' : store.ended ? 'concluded' : 'idle' }}
+          ● {{ statusLabel(store.connectionStatus) }}
         </span>
       </div>
     </header>
@@ -48,8 +70,14 @@ function replay() {
         <p v-if="!store.agents.length" class="viewer__empty dots">Convening</p>
       </aside>
 
-      <DialogueFeed class="viewer__feed" />
-      <EventLog class="viewer__ledger" />
+      <div class="viewer__center">
+        <DialogueFeed class="viewer__feed" />
+        <p v-if="store.myRole" class="viewer__role">
+          You are the {{ store.myRole.role }}<span v-if="store.myRole.allies.length"> · allies: {{ store.myRole.allies.join(', ') }}</span>
+        </p>
+        <TurnInput v-if="store.myRole" :error="turnError" @submit="onSubmit" />
+      </div>
+      <RightColumn class="viewer__ledger" />
     </div>
 
     <VerdictBanner @replay="replay" />
@@ -125,6 +153,7 @@ function replay() {
   padding: 1rem 0 0.8rem;
   border-bottom: 1px solid var(--edge-soft);
 }
+.viewer__bar :deep(.vmt) { margin-left: 1.4rem; }
 .viewer__back {
   font-size: 0.7rem;
   letter-spacing: 0.18em;
@@ -184,6 +213,20 @@ function replay() {
   letter-spacing: 0.1em;
   text-align: center;
   margin-top: 2rem;
+}
+
+.viewer__center {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.viewer__role {
+  margin: 0.6rem 0 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-align: center;
 }
 
 @media (max-width: 1100px) {

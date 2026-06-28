@@ -1,22 +1,37 @@
 <script setup lang="ts">
 import type { GameType } from '~/types/events'
+import { storePlayToken } from '~/utils/playSession'
 
 const { createGame } = useGamesApi()
 
 const pending = ref<GameType | null>(null)
+type Mode = 'watch' | 'play' | 'mock'
+const werewolfMode = ref<Mode>('watch')
+const werewolfRole = ref<string>('') // '' = random; else villager|werewolf|seer
 
-async function play(type: GameType) {
+async function play(type: GameType, mode: Mode) {
   if (pending.value) return
   pending.value = type
-  const game = await createGame(type)
-  await navigateTo(`/games/${game.game_id}`)
+  try {
+    const live = mode !== 'mock'
+    const wantsPlay = mode === 'play'
+    const game = await createGame(type, {
+      live,
+      play: wantsPlay,
+      role: wantsPlay && werewolfRole.value ? werewolfRole.value : undefined,
+    })
+    if (wantsPlay && game.player_token) storePlayToken(game.game_id, game.player_token)
+    await navigateTo(`/games/${game.game_id}`)
+  } catch {
+    pending.value = null // live create failed — stay in the lobby
+  }
 }
 </script>
 
 <template>
   <main class="lobby">
     <header class="masthead">
-      <p class="masthead__tag">Qwen Hackathon · Track 3 · local mock engine</p>
+      <p class="masthead__tag">Qwen Hackathon · Track 3 · live agents + demo mode</p>
       <h1 class="masthead__title">Agent Society</h1>
       <div class="ornament"><span>❖</span></div>
       <p class="masthead__tagline">hidden roles · machine minds · one verdict</p>
@@ -27,7 +42,7 @@ async function play(type: GameType) {
       <article
         class="poster poster--werewolf"
         :class="{ 'poster--busy': pending === 'werewolf', 'poster--locked': pending && pending !== 'werewolf' }"
-        @click="play('werewolf')"
+        @click="play('werewolf', werewolfMode)"
       >
         <div class="poster__scene">
           <div class="scene-stars" />
@@ -49,9 +64,20 @@ async function play(type: GameType) {
             <li>hidden roles</li>
             <li>night · debate · vote</li>
           </ul>
+          <div class="poster__mode" @click.stop>
+            <button type="button" class="poster__mode-opt" :class="{ 'poster__mode-opt--on': werewolfMode === 'watch' }" @click="werewolfMode = 'watch'">Watch</button>
+            <button type="button" class="poster__mode-opt" :class="{ 'poster__mode-opt--on': werewolfMode === 'play' }" @click="werewolfMode = 'play'">Play</button>
+            <button type="button" class="poster__mode-opt" :class="{ 'poster__mode-opt--on': werewolfMode === 'mock' }" @click="werewolfMode = 'mock'">Mock</button>
+          </div>
+          <select v-if="werewolfMode === 'play'" v-model="werewolfRole" class="poster__role" @click.stop>
+            <option value="">Random role</option>
+            <option value="villager">Villager</option>
+            <option value="werewolf">Werewolf</option>
+            <option value="seer">Seer</option>
+          </select>
           <button class="poster__play" :disabled="!!pending">
             <span v-if="pending === 'werewolf'" class="dots">Convening agents</span>
-            <span v-else>Enter the village</span>
+            <span v-else>{{ werewolfMode === 'play' ? 'Take a seat' : werewolfMode === 'watch' ? 'Enter the village' : 'Enter the demo' }}</span>
           </button>
         </div>
       </article>
@@ -60,7 +86,7 @@ async function play(type: GameType) {
       <article
         class="poster poster--investigation"
         :class="{ 'poster--busy': pending === 'investigation', 'poster--locked': pending && pending !== 'investigation' }"
-        @click="play('investigation')"
+        @click="play('investigation', 'mock')"
       >
         <div class="poster__scene">
           <div class="scene-slats" />
@@ -369,5 +395,37 @@ async function play(type: GameType) {
   text-transform: uppercase;
   color: var(--bone-faint);
   animation: rise-in 0.9s 0.6s both;
+}
+
+/* ── mode control (werewolf: Live | Mock) ── */
+.poster__mode {
+  display: inline-flex;
+  gap: 0;
+  margin-top: 1rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.poster__mode-opt {
+  padding: 0.4em 1.1em;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.3s, color 0.3s;
+}
+.poster__mode-opt--on { background: color-mix(in srgb, var(--accent) 80%, transparent); color: var(--ink); }
+.poster__role {
+  margin-top: 0.8rem;
+  padding: 0.4em 0.8em;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bone);
+  background: var(--ink-raised);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
 }
 </style>

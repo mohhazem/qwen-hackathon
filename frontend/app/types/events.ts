@@ -1,10 +1,8 @@
 /**
  * ⭐ TS mirror of the backend event contract.
  *
- * Backend counterpart: `backend/app/events/schemas.py` — which DOES NOT EXIST
- * yet. This file is the FE-first proposal of the contract; whoever builds the
- * backend must mirror it there, and from then on the two files change together
- * in the same commit (root CLAUDE.md rule).
+ * Backend counterpart: `backend/app/events/schemas.py`. These two files mirror
+ * each other and MUST change together in the same commit (root CLAUDE.md rule).
  */
 
 export type GameType = 'werewolf' | 'investigation'
@@ -62,6 +60,48 @@ export type GameEndedEvent = EventEnvelope<'game.ended', {
   reveals: { agent_id: string, role: string }[]
 }>
 
+/** Fatal stop: the game aborted (e.g. Qwen quota exhausted / circuit open). Public. */
+export type GameErrorEvent = EventEnvelope<'game.error', {
+  reason: string
+  code: string | null
+  phase: string
+  round: number
+}>
+
+export interface AgentBeliefs {
+  /** agent_id -> wolf-likelihood estimate, 0–1. */
+  suspicion: Record<string, number>
+  known_facts: string[]
+  notes: string
+  strategy: string
+}
+
+/** God-view: an agent's evolving private beliefs. Spectator-only in M3 (no UI yet). */
+export type AgentBeliefUpdatedEvent = EventEnvelope<'agent.belief_updated', {
+  agent_id: string
+  round: number
+  beliefs: AgentBeliefs
+}>
+
+/** Private to the human seat: their hidden role (and fellow wolves, if a wolf). */
+export interface RoleAssignedPayload {
+  seat: string
+  role: string
+  allies: string[]
+}
+export type AgentRoleAssignedEvent = EventEnvelope<'agent.role_assigned', RoleAssignedPayload>
+
+/** Private to the human seat: it's your turn — here are your legal options + deadline. */
+export interface InputRequestedPayload {
+  seat: string
+  round: number
+  action: 'speak' | 'wolf_chat' | 'night_kill_vote' | 'seer_check' | 'day_vote'
+  targets: string[]
+  allow_abstain: boolean
+  deadline_ts: string
+}
+export type GameInputRequestedEvent = EventEnvelope<'game.input_requested', InputRequestedPayload>
+
 export type GameEvent =
   | GameCreatedEvent
   | GamePhaseChangedEvent
@@ -69,3 +109,7 @@ export type GameEvent =
   | AgentVoteEvent
   | AgentEliminatedEvent
   | GameEndedEvent
+  | GameErrorEvent
+  | AgentBeliefUpdatedEvent
+  | AgentRoleAssignedEvent
+  | GameInputRequestedEvent

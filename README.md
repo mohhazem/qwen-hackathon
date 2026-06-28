@@ -9,7 +9,7 @@ A multi-agent collaboration system where agents with distinct roles work togethe
 1. **Werewolf** — social deduction. Agents are dealt hidden roles (werewolves, seer, doctor, villagers) and must discuss, accuse, defend, and vote across day/night phases.
 2. **Investigation** — a detective case. Suspect agents (one guilty, and lying about it) are questioned by an investigator team that divides tasks, shares findings, and negotiates the final accusation.
 
-> **Status:** hello-world boilerplate. The structure below runs end-to-end; the games come next.
+> **Status:** M1 backend complete. `POST /api/games {"game_type":"werewolf"}` starts a demo game; watch it live over `ws://127.0.0.1:8000/ws/games/{id}`. The real Werewolf engine and 3D frontend come next.
 
 ## Project structure
 
@@ -39,7 +39,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-The API is now at http://127.0.0.1:8000 — try http://127.0.0.1:8000/api/hello
+The API is now at http://127.0.0.1:8000 — health check: `GET /api/health`. Start a demo game: `POST /api/games {"game_type":"werewolf"}`, then watch it over `ws://127.0.0.1:8000/ws/games/{id}`.
 
 ## Running the frontend
 

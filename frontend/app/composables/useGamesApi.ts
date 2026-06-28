@@ -1,41 +1,44 @@
 import type { GameType } from '~/types/events'
-import type { GameSummary } from '~/types/game'
+import type { CreatedGame, GameSummary } from '~/types/game'
+import { createGamesClient, fabricateMockSummary } from '~/utils/gamesClient'
 
 /**
- * Game commands (REST). MOCK: the backend has no games API yet, so
- * `createGame` fabricates the exact response shape `POST /api/games` will
- * return — swap its body for a `$fetch` call when the endpoint exists.
- *
- * The game type is encoded in the mock id prefix so the viewer can resolve
- * a game from the URL alone. (A real backend uses opaque ids; the viewer
- * learns the game type from the `game.created` event in the WS backfill.)
+ * Game commands. Live: real REST (`POST /api/games`, `GET /api/games/{id}`).
+ * Mock: a backend-free fabricated game whose prefixed id the viewer detects
+ * via isMockId; resolveGame reads the game type from that prefix.
  */
-
-const ID_PREFIX: Record<GameType, string> = {
-  werewolf: 'ww',
-  investigation: 'inv',
-}
-
 export function useGamesApi() {
-  async function createGame(gameType: GameType): Promise<GameSummary> {
-    // Real version:
-    //   return $fetch(`${useRuntimeConfig().public.apiBase}/api/games`,
-    //     { method: 'POST', body: { game_type: gameType } })
-    await new Promise(resolve => setTimeout(resolve, 1100)) // "convening agents…"
-    return {
-      game_id: `${ID_PREFIX[gameType]}-${Math.random().toString(36).slice(2, 8)}`,
-      game_type: gameType,
-      status: 'created',
-      created_at: new Date().toISOString(),
-    }
+  const config = useRuntimeConfig()
+  const client = createGamesClient({
+    apiBase: config.public.apiBase as string,
+    fetchFn: (url, init) => globalThis.fetch(url, init),
+  })
+
+  async function createGame(
+    gameType: GameType,
+    opts: { live?: boolean, play?: boolean, role?: string } = { live: true },
+  ): Promise<CreatedGame> {
+    if (opts.live) return client.createGame(gameType, { play: opts.play, role: opts.role })
+    await new Promise(resolve => setTimeout(resolve, 1100)) // "convening agents..."
+    return fabricateMockSummary(gameType)
   }
 
+  /** Live games: resolve game_type/status from the backend (null -> unknown game). */
+  async function fetchGame(gameId: string): Promise<GameSummary | null> {
+    return client.fetchGame(gameId)
+  }
+
+  /** Mock games only: derive the game type synchronously from the id prefix. */
   function resolveGame(gameId: string): GameSummary | null {
-    const entry = (Object.entries(ID_PREFIX) as [GameType, string][])
-      .find(([, prefix]) => gameId.startsWith(`${prefix}-`))
+    const prefixes: [GameType, string][] = [['werewolf', 'ww-'], ['investigation', 'inv-']]
+    const entry = prefixes.find(([, prefix]) => gameId.startsWith(prefix))
     if (!entry) return null
     return { game_id: gameId, game_type: entry[0], status: 'running', created_at: '' }
   }
 
-  return { createGame, resolveGame }
+  function submitDecision(gameId: string, body: { token: string, action?: { type: string, target: string | null }, message?: string | null }) {
+    return client.submitDecision(gameId, body)
+  }
+
+  return { createGame, fetchGame, resolveGame, submitDecision }
 }
